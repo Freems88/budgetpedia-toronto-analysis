@@ -1,6 +1,6 @@
 year,reviewed,note,source
-2019,no,Not normalized yet. Mappings being planned (pbrief-008).,"upstream sessions/agenda.md, 2026-12-20"
-2020,no,Normalized (cbrief-026). Review follow-ups being applied and spreadsheet built (cbrief-027). README still lists it as unreviewed.,"upstream README.md and sessions/agenda.md, 2026-12-20"
+2019,no,"Restated (cbrief-028); not yet reviewed, no spreadsheet.","upstream sessions/agenda.md, 2026-12-20"
+2020,yes,Reviewed by a separate AI session; spreadsheet revision 1 published 2026-12-20. No separate person has reviewed it.,"upstream README.md and sessions/agenda.md, 2026-12-20"
 2021,yes,Reviewed by a separate AI session (cbrief-024); spreadsheet revision 1 published. No separate person has reviewed it.,"upstream CLAUDE.md, 2026-12-20"
 2022,yes,Reviewed by a separate AI session (cbrief-021); spreadsheet revision 1 published. No separate person has reviewed it.,"upstream CLAUDE.md, 2026-12-20"
 2023,yes,Reviewed by a separate AI session (cbrief-018); spreadsheet revision 1 published. No separate person has reviewed it.,"upstream CLAUDE.md, 2026-12-20"

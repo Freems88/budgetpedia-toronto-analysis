@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Toronto's operating budget, restated (2021–2026)</title>
+<title>Toronto's operating budget, restated</title>
 <meta name="description" content="An independent analysis of the City of Toronto's approved operating budgets, built on Budgetpedia Toronto's restated figures.">
 <style>
 :root {
@@ -99,7 +99,7 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 
   <div class="bp-controls" role="group" aria-label="Show amounts as" id="measure">
     <button type="button" data-measure="nominal" aria-pressed="true">Dollars as budgeted</button>
-    <button type="button" data-measure="real" aria-pressed="false">After inflation (2025 dollars)</button>
+    <button type="button" data-measure="real" aria-pressed="false">After inflation</button>
     <button type="button" data-measure="real_per_resident" aria-pressed="false">Per resident, after inflation</button>
   </div>
 
@@ -161,7 +161,7 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
     <summary>How this was made, and credits</summary>
     <p>The restated budgets come from <a href="https://github.com/HenrikBechmann/budgetpedia-toronto">Budgetpedia Toronto</a> (<a href="https://budgetpedia.ca/">budgetpedia.ca</a>), which explains every change it makes to the City's figures. This page only reads its output files, checks that each statement line equals the sum of its rows, and adds inflation and population adjustments. Only years with a published Budgetpedia spreadsheet are shown.</p>
     <ul>
-      <li>"After inflation" uses the Toronto consumer price index, in 2025 dollars. "Per resident" uses the City's population. Statistics Canada hasn't published 2026 yet, so 2026 uses the 2025 values and is marked "est."</li>
+      <li>"After inflation" uses the Toronto consumer price index, in dollars of the latest year Statistics Canada has published. "Per resident" uses the City's population. A budget year with no published index or population yet uses the latest values and is marked "est."</li>
       <li>Program names are matched across years only where they are identical.</li>
     </ul>
     <p>Restated budgets: Budgetpedia (Henrik Bechmann), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. This page rearranges and adjusts them as described above. Contains information licensed under the <a href="https://open.toronto.ca/open-data-licence/">Open Government Licence – Toronto</a>. Price index and population adapted from Statistics Canada tables 18-10-0005-01 and 17-10-0155-01, under the Statistics Canada Open Licence; this does not constitute an endorsement by Statistics Canada. Neither the City of Toronto nor Budgetpedia has reviewed or endorsed this page.</p>
@@ -221,15 +221,19 @@ dash.calc('line_change', {
 
 dash.calc('program_change', {
   inputs: ['programs'],
-  title: 'Change in program expenses, 2021 to 2026',
-  description: 'Change in each program\u2019s expenses from 2021 to 2026, in dollars and in percent, as budgeted and after inflation.',
-  fn: (programs) => programs.map((p) => ({
-    program: p.program,
-    nominal_change: p.nominal_2026 - p.nominal_2021,
-    real_change: p.real_2026 - p.real_2021,
-    nominal_change_pct: p.nominal_2021 ? (p.nominal_2026 / p.nominal_2021 - 1) * 100 : null,
-    real_change_pct: p.real_2021 ? (p.real_2026 / p.real_2021 - 1) * 100 : null,
-  })),
+  title: 'Change in program expenses, first to last year',
+  description: 'Change in each program\u2019s expenses from the first to the last year shown, in dollars and in percent, as budgeted and after inflation.',
+  fn: (programs) => {
+    const ys = programs.length ? Object.keys(programs[0]).filter((k) => k.startsWith('nominal_')).map((k) => +k.slice(8)) : [];
+    const a = Math.min(...ys), b = Math.max(...ys);
+    return programs.map((p) => ({
+      program: p.program, first_year: a, last_year: b,
+      nominal_change: p['nominal_' + b] - p['nominal_' + a],
+      real_change: p['real_' + b] - p['real_' + a],
+      nominal_change_pct: p['nominal_' + a] ? (p['nominal_' + b] / p['nominal_' + a] - 1) * 100 : null,
+      real_change_pct: p['real_' + a] ? (p['real_' + b] / p['real_' + a] - 1) * 100 : null,
+    }));
+  },
 });
 
 document.querySelectorAll('#measure button').forEach((btn) => {
@@ -394,10 +398,12 @@ dash.draw('programs-table', (el) => {
   if (p.status !== 'ok') return;
   const m = window.bp.measure === 'nominal' ? 'nominal' : 'real';
   const cf = m + '_change_pct', df = m + '_change';
+  const ys = p.data.length ? Object.keys(p.data[0]).filter((k) => k.startsWith('nominal_')).map((k) => +k.slice(8)) : [];
+  const y0 = Math.min(...ys), y1 = Math.max(...ys);
   const CAP = 100;  // % bars stop here; bigger changes are marked off the scale
   const cmap = new Map((c.status === 'ok' ? c.data : []).map((r) => [r.program, r]));
   const thead = el.createTHead(); const hr = thead.insertRow();
-  const cols = [['program', 'Program', 'programs'], [m + '_2021', '2021', 'programs'], [m + '_2026', '2026', 'programs'], [df, 'Change, $', 'program_change'], [cf, 'Change, %', 'program_change']];
+  const cols = [['program', 'Program', 'programs'], [m + '_' + y0, String(y0), 'programs'], [m + '_' + y1, String(y1), 'programs'], [df, 'Change, $', 'program_change'], [cf, 'Change, %', 'program_change']];
   cols.forEach(([f, label, src]) => {
     const th = document.createElement('th'); th.textContent = label; th.setAttribute('data-field', f);
     if (src !== 'programs') th.setAttribute('data-source', src);
@@ -407,8 +413,8 @@ dash.draw('programs-table', (el) => {
   p.data.forEach((r) => {
     const tr = tb.insertRow();
     tr.insertCell().textContent = r.program;
-    tr.insertCell().textContent = window.bp.fmt(r[m + '_2021'], 'nominal');
-    tr.insertCell().textContent = window.bp.fmt(r[m + '_2026'], 'nominal');
+    tr.insertCell().textContent = window.bp.fmt(r[m + '_' + y0], 'nominal');
+    tr.insertCell().textContent = window.bp.fmt(r[m + '_' + y1], 'nominal');
     const ch = cmap.get(r.program);
     const tdd = tr.insertCell();
     tdd.textContent = ch && ch[df] != null ? (ch[df] > 0 ? '+' : '') + window.bp.fmt(ch[df], 'nominal') : '—';
@@ -425,8 +431,8 @@ dash.draw('programs-table', (el) => {
     }
   });
   const cap = el.createCaption(); cap.className = 'bp-muted';
-  cap.textContent = (m === 'nominal' ? 'Expenses as budgeted.' : 'Expenses after inflation, in 2025 dollars.') +
-    ' Change is 2021 to 2026. Percent bars stop at 100%; a \u203a marks a larger change, usually growth from a small 2021 base, so read it with the dollar change beside it.';
+  cap.textContent = (m === 'nominal' ? 'Expenses as budgeted.' : 'Expenses after inflation.') +
+    ' Change is ' + y0 + ' to ' + y1 + '. Percent bars stop at 100%; a \u203a marks a larger change, usually growth from a small base, so read it with the dollar change beside it.';
   cap.style.captionSide = 'bottom'; cap.style.textAlign = 'left';
 });
 

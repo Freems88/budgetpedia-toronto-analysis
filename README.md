@@ -30,8 +30,8 @@ What still needs a person:
 
 - When upstream settles an item in `registry/pending-decisions.csv`, delete the row (or edit it).
 - When upstream approves program-name matches, add them to `registry/program-crosswalk.csv`.
-- New years appear automatically once upstream lists their spreadsheet as published. The page's program
-  table compares 2021 with 2026 by name, so adding an earlier first year needs a small edit in `site/index.html`.
+- Nothing for new years: each appears once upstream lists its spreadsheet as published, and the page's
+  text, tiles and program table take their years from the data.
 
 ## Run locally
 
