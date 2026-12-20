@@ -1,0 +1,79 @@
+# Budgetpedia Toronto analysis
+
+An independent analysis and public page built on Henrik Bechmann's
+[budgetpedia-toronto](https://github.com/HenrikBechmann/budgetpedia-toronto), his restatement of the
+City of Toronto's approved operating budgets.
+
+- **Repo:** https://github.com/Freems88/budgetpedia-toronto-analysis (public, branch `main`)
+- **Public page:** https://freems88.github.io/budgetpedia-toronto-analysis/
+- `README.md` has the layout, outputs table and licences. This file has the rules and working notes.
+
+## The one rule
+
+We analyze Henrik's outputs. We never redo or second-guess his normalization, and we never give him work:
+no messages, questions or requests to him, and nothing on the page framed as asks of him.
+Where upstream hasn't settled something, the page leaves it out or shows it with a note, and follows
+upstream once it's settled. Everything else that's settled goes on the page.
+
+## How the pieces fit
+
+1. `upstream/` (git-ignored) is a read-only clone of his repo. Never edit it. Refresh with
+   `git -C upstream pull`. On Windows clone it with `git -c core.longpaths=true clone --depth 1 ...`.
+2. `python -m bpa build` reads `upstream/output/`, runs contract checks, and writes `out/` (git-ignored):
+   - `out/checks/`: each statement line must equal the sum of its rows; one `produced_on` per year.
+     A failure stops the build.
+   - `out/summary.md`, `statement_panel.csv`, `program_panel.csv`: analysis outputs (all normalized years).
+   - `out/open-decisions/`: what upstream hasn't settled, our working assumption, how the page treats it.
+   - `out/site/`: the deployable page plus `data/*.json` (published years only).
+3. `.github/workflows/build.yml` does the same daily at 09:00 UTC, on push to `main`, and on demand
+   (`gh workflow run build.yml`), then deploys `out/site/` to GitHub Pages. A failed check deploys nothing.
+
+## Hand-kept tables (`registry/`)
+
+These hold judgements, not code. Keep them in step with upstream's `notes/known-data-problems.md`,
+`sessions/agenda.md`, `README.md` and `data/products/revisions.csv`.
+
+| File | What | When to edit |
+|---|---|---|
+| `pending-decisions.csv` | Items upstream hasn't settled (H ids). `page_treatment` is `excluded` or `shown with note`. `public_text` is what the page says; empty means internal-only. | Delete a row when upstream settles it. Keep `public_text` in plain language, with no brief ids. |
+| `caveats.csv` | Known limits (K ids), matched to years and statement lines. `pending` links a K to the H item that replaces it on the page. Rows with no years and no matches are global. | When upstream records a new data problem that touches a statement line. |
+| `year-status.csv` | Review status the code can't see. "Published" comes automatically from upstream's `revisions.csv`. | When upstream reviews a year. |
+| `program-crosswalk.csv` | Approved program-name matches only (empty so far). Candidates are in `out/program-crosswalk.proposed.csv`. | Only with matches upstream has made. |
+
+## The page
+
+- Source: `site/index.html` (styles, markup, page scripts) and `site/assets/dash.js` (a small runtime that loads
+  `data/*.json`, runs `dash.calc`, and redraws `[data-draw]` elements). Data comes from `bpa/page.py`.
+- Years, tiles, the program table and captions all take their years from the data. Don't hard-code years.
+- Signs in the page data: revenues and the operating surplus are positive; reserve draws show as a positive
+  "Drawn from reserves".
+- The series color is the dataviz reference palette's slot 1: `#257de0` on light and `#338ced` on dark.
+  Both are validated, and an earlier custom teal failed the check.
+- Program table: % bars are capped at 100%, with a › past that, and there's a dollar-change column beside them.
+  That's because growth from small bases (Housing Secretariat, +6,000% from 2020) would otherwise set the scale.
+- Test locally with `python -m http.server 8765 --bind 127.0.0.1 --directory out/site`.
+- GitHub Pages caches about 10 minutes, so a fresh deploy can briefly look stale in a browser.
+- Credits in the page footer are required by the licences (Budgetpedia CC BY 4.0, Open Government
+  Licence – Toronto, Statistics Canada). Keep them, and keep the statement that neither the City nor Budgetpedia has endorsed it.
+- `artifact/index.html` is an older snapshot of the page for a claude.ai Data artifact. It isn't kept up to
+  date, and signed-out readers can't see its numbers, so the GitHub page is the public one.
+
+## Known facts worth not rediscovering
+
+- Upstream's statement lines are the comparable layer across years. Its README warns against comparing
+  the City's own categories line by line.
+- 2019 to 2021 count Toronto Water's and Solid Waste's surplus as contributions to reserves, while 2022 on
+  counts it as To capital (K12/H08). So the 2021→2022 change in those two lines is mostly a labelling change.
+- Statistics Canada's price index and population stop at 2025. 2026 reuses 2025's values and is marked "est.".
+  This will clear itself when Statistics Canada publishes in January.
+- Git identity is set per repo: Freems88 with the GitHub no-reply email. Don't use any other email.
+
+## Open items (as of 2026-12-20)
+
+1. Upstream finished its 2019 review (`b784d57`), but 2019 isn't published yet. Update H02's `public_text` and the
+   2019 row in `year-status.csv`. The page will add 2019 on its own once upstream lists its spreadsheet.
+2. Upstream's "all-years update" will settle H04 (the "from current" rows) and may settle H05 and H08. Watch its
+   agenda, then delete the rows.
+3. Bump the workflow's actions off Node 20 (GitHub deprecation warning): checkout, setup-python, upload-pages-artifact.
+4. Possible next features: charts of program trends, and the functional or organizational groupings from Henrik's
+   integrated budget model (`upstream/notes/2026-12-18-integrated-budget-model.md`) as extra mapping tables.
