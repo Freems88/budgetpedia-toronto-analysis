@@ -88,13 +88,11 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
 
 ## Open items (as of 2026-12-20)
 
-1. Upstream finished its 2019 review (`b784d57`), but 2019 isn't published yet. Update H02's `public_text` and the
-   2019 row in `year-status.csv`. The page will add 2019 on its own once upstream lists its spreadsheet.
-2. Upstream's "all-years update" will settle H04 (the "from current" rows) and may settle H05 and H08. Watch its
+1. Upstream's "all-years update" will settle H04 (the "from current" rows) and may settle H05 and H08. Watch its
    agenda, then delete the rows.
-3. Workflow actions are on Node 24 majors (checkout v7, setup-python v7, upload-pages-artifact v5, deploy-pages v5).
+2. Workflow actions are on Node 24 majors (checkout v7, setup-python v7, upload-pages-artifact v5, deploy-pages v5).
    upload-pages-artifact v4+ skips hidden files; `out/site` has none, so keep it that way.
-4. Built: the walk from the City's published totals (`data/walk.json`) and "What drove the change"
+3. Built: the walk from the City's published totals (`data/walk.json`) and "What drove the change"
    (`data/growth.json`: each Revenues/Expenses group line by program, with unmatched programs summed into one row).
    The build fails if either doesn't tie to the statement. The unmatched bar is large (about $0.7B of 2020→2026
    expense growth) and shrinks only when upstream settles H03's program matches. Not the functional view: Henrik has
