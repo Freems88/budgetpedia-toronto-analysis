@@ -38,6 +38,7 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
 | `pending-decisions.csv` | Items upstream hasn't settled (H ids). `page_treatment` is `excluded` or `shown with note`. `public_text` is what the page says; empty means internal-only. | Delete a row when upstream settles it. Keep `public_text` in plain language, with no brief ids. |
 | `caveats.csv` | Known limits (K ids), matched to years and statement lines. `pending` links a K to the H item that replaces it on the page. Rows with no years and no matches are global. | When upstream records a new data problem that touches a statement line. |
 | `year-status.csv` | Review status the code can't see. "Published" comes automatically from upstream's `revisions.csv`. | When upstream reviews a year. |
+| `reconciliation-steps.csv` | A plain label for each of upstream's reconciliation step ids (C01, J04 …), so steps with one purpose show as one bar in the walk. Amounts and reasons are upstream's. | When upstream adds a step id: the build prints it and shows it as "Other" until it has a label. |
 | `program-crosswalk.csv` | Approved program-name matches only (empty so far). Candidates are in `out/program-crosswalk.proposed.csv`. | Only with matches upstream has made. |
 
 ## The page
@@ -79,6 +80,6 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
 2. Upstream's "all-years update" will settle H04 (the "from current" rows) and may settle H05 and H08. Watch its
    agenda, then delete the rows.
 3. Bump the workflow's actions off Node 20 (GitHub deprecation warning): checkout, setup-python, upload-pages-artifact.
-4. Possible next features: a walk from the City's published totals to the restated statement (upstream's
-   `reconciliation.csv`), and which programs drove each line's change. Not the functional view: Henrik has
+4. Possible next feature: which programs drove each line's change. (The walk from the City's published totals
+   is built: `data/walk.json`. The build fails if the published total plus the steps isn't the statement's line.) Not the functional view: Henrik has
    deferred "the view by function" (upstream `sessions/agenda.md`), so building our own would break the one rule.

@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import caveats, crosswalk, load, readiness, review
+from . import caveats, config, crosswalk, load, readiness, review
 from .analyses import statement_trends
 
 # How each statement line is shown. Sign: positive = money in the direction the label says.
@@ -39,6 +39,61 @@ def _meta(manifest: dict, sources: str) -> list[dict]:
         {"label": "Upstream files", "value": sources},
         {"label": "page.py", "value": Path(__file__).read_text(encoding="utf-8"), "type": "code", "lang": "python"},
     ]
+
+
+class WalkError(RuntimeError):
+    pass
+
+
+def _walk(repo: Path, years: list[int], st: pd.DataFrame, manifest: dict) -> dict:
+    """From the City's published totals to the restated statement, using upstream's reconciliation steps.
+
+    Each step's revenue and expense effects come straight from output/{year}.reconciliation.csv.
+    registry/reconciliation-steps.csv only gives step ids a plain label so that steps with one purpose
+    show as one bar; upstream's own reason for every step travels with it. Revenues are shown positive.
+    """
+    labels = pd.read_csv(config.REGISTRY / "reconciliation-steps.csv", dtype=str).set_index("step")["label"]
+    rec = load.reconciliations(repo, years)
+    for c in ("revenue", "expense", "transfer"):
+        rec[c] = pd.to_numeric(rec[c])
+    out = []
+    for y, g in rec.groupby("year"):
+        pub = g[g["step"] == "As published"].iloc[0]
+        adj = g[g["step"] == "Adjusted"].iloc[0]
+        steps = g[~g["step"].isin(["As published", "Adjusted"])].copy()
+        steps["base"] = steps["step"].str.split(".").str[0]
+        unknown = sorted(set(steps["base"]) - set(labels.index))
+        if unknown:
+            print(f"walk: {y} has steps with no label in reconciliation-steps.csv: {unknown}; shown as 'Other'.")
+        steps["label"] = steps["base"].map(labels).fillna("Other")
+        stmt = st[(st["year"] == y) & (st["level"] == "item")].set_index("item")["value"]
+        for measure, col, sign in (("revenue", "revenue", -1), ("expense", "expense", 1)):
+            start, end = sign * pub[col], sign * adj[col]
+            if abs(start + sign * steps[col].sum() - end) > config.CENTS_TOLERANCE * len(steps):
+                raise WalkError(f"{y} {measure}: published total plus steps doesn't equal the adjusted total.")
+            line = "Revenues" if measure == "revenue" else "Expenses"
+            if abs(end - stmt[line]) > config.CENTS_TOLERANCE:
+                raise WalkError(f"{y} {measure}: the adjusted total isn't the statement's {line} line.")
+            out.append({"year": int(y), "measure": measure, "kind": "start", "label": "As the City published it",
+                        "amount": _num(start), "steps": "", "reasons": []})
+            for label, sg in steps.groupby("label"):
+                amt = sign * sg[col].sum()
+                if abs(amt) < 0.5:
+                    continue
+                hit = sg[sg[col].abs() >= 0.5]
+                out.append({"year": int(y), "measure": measure, "kind": "step", "label": label, "amount": _num(amt),
+                            "steps": ";".join(dict.fromkeys(hit["base"])),
+                            "reasons": [{"step": r.step, "rows": int(r.rows), "amount": _num(sign * getattr(r, col)),
+                                         "reason": r.reason} for r in hit.itertuples()]})
+            out.append({"year": int(y), "measure": measure, "kind": "end", "label": "Restated",
+                        "amount": _num(end), "steps": "", "reasons": []})
+    return {
+        "rows": out,
+        "meta": _meta(manifest, "output/{year}.reconciliation.csv; output/{year}.statement.csv")
+                + [{"label": "Labels", "value": (config.REGISTRY / "reconciliation-steps.csv").read_text(encoding="utf-8"), "type": "code"},
+                   {"label": "Sign", "value": "Revenues positive. A step's amount is its effect on the line: negative lowers it."}],
+    }
+
 
 
 def build(repo: Path, out: Path, manifest: dict) -> Path:
@@ -144,6 +199,8 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
                    {"label": "Services", "value": "The same expenses by the City's service column, as named in each year; names are not matched across years."},
                    {"label": "Left out", "value": "Internal transfers (adj_type = transfer), such as reserve draws booked in a program."}],
     }
+    walk = _walk(repo, years, st, manifest)
+
     page_years = set(years)
     notes = []
     for c in cav.itertuples():
@@ -161,6 +218,6 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
 
     d = out / "page"
     d.mkdir(parents=True, exist_ok=True)
-    for name, doc in (("statement", statement_doc()), ("programs", programs), ("program_detail", detail), ("notes", notes_doc)):
+    for name, doc in (("statement", statement_doc()), ("programs", programs), ("program_detail", detail), ("walk", walk), ("notes", notes_doc)):
         (d / f"{name}.json").write_text(json.dumps(doc, indent=1, allow_nan=False), encoding="utf-8")
     return d

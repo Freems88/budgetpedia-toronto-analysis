@@ -6,6 +6,7 @@ window.dash = (function () {
     statement: 'data/statement.json',
     programs: 'data/programs.json',
     program_detail: 'data/program_detail.json',
+    walk: 'data/walk.json',
     notes: 'data/notes.json',
   };
   const state = {};

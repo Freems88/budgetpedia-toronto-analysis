@@ -1,0 +1,32 @@
+step,label
+C01,Reserve draws become transfers
+C02,Reserve contributions become transfers
+C03,Reserve contributions become transfers
+C04,Reserve contributions become transfers
+C05,Contributions to capital become transfers
+C27,Contributions from current become transfers
+C06,Charges between City programs cancel
+C28,Charges between City programs cancel
+C20,Capital budget repayments lower costs
+C07,Recoveries lower the costs they recover
+C08,Recoveries lower the costs they recover
+C09,Recoveries lower the costs they recover
+C25,Recoveries lower the costs they recover
+C32,Recoveries lower the costs they recover
+C10,"Rebates, refunds and uncollected tax lower revenue"
+C11,"Rebates, refunds and uncollected tax lower revenue"
+C13,"Rebates, refunds and uncollected tax lower revenue"
+C14,Costs set against the revenue they relate to
+C15,Costs set against the revenue they relate to
+C16,Costs set against the revenue they relate to
+C22,Costs set against the revenue they relate to
+C18,Payments between Toronto Water and the Conservation Authority cancel
+C24,Other
+C26,Other
+C12,Parking Authority surplus
+C30,Parking Authority surplus
+J03,Parking Authority surplus
+J01,Water and Solid Waste surplus added
+J02,Water and Solid Waste surplus added
+J04,Debt payments split into interest and principal
+J05,Combined reserve draw split (provincial gas tax is revenue)

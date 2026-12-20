@@ -103,6 +103,23 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 .bp-prog-tip p { margin: 0 0 var(--cds-gap-xs); font-weight: var(--cds-font-weight-medium); max-width: 260px; }
 .bp-prog-tip svg { display: block; }
 .bp-prog-tip svg text { font-size: 10px; }
+.bp-walk { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: var(--cds-gap-md); }
+.bp-walk h3 { margin-top: 0; }
+.bp-wrow { display: grid; grid-template-columns: minmax(0, 1fr) 7rem 5.5rem; align-items: center; gap: var(--cds-gap-sm); font-size: var(--cds-font-size-caption); padding: 3px 0; font-variant-numeric: tabular-nums; }
+.bp-wrow .bp-wamt { text-align: right; white-space: nowrap; }
+.bp-wtotal { font-weight: var(--cds-font-weight-medium); font-size: var(--cds-font-size-body); border-top: 1px solid var(--color-border-line); padding-top: var(--cds-pad-xs); margin-top: var(--cds-gap-xs); }
+.bp-wtotal:first-of-type { border-top: 0; margin-top: 0; }
+@media (max-width: 30rem) { .bp-wrow { grid-template-columns: minmax(0, 1fr) 3.5rem 4.5rem; } .bp-walk .bp-card { padding: var(--cds-pad-md); } }
+.bp .bp-walk details { margin: 0; border: 0; padding: 0; }
+.bp .bp-walk details > summary { list-style: none; cursor: pointer; font-weight: 400; border-radius: 4px; }
+.bp-walk details > summary::-webkit-details-marker { display: none; }
+.bp-walk details > summary:hover, .bp-walk details > summary:focus-visible { background: var(--color-border-line); outline: none; }
+.bp-walk summary .bp-wlabel::before { content: '\25B8'; display: inline-block; width: 1em; color: var(--color-fg-muted); transition: transform .15s; }
+.bp-walk details[open] > summary .bp-wlabel::before { transform: rotate(90deg); }
+.bp-wreasons { list-style: none; margin: var(--cds-gap-xs) 0 var(--cds-gap-sm) 1em; padding: 0 0 0 var(--cds-pad-sm); border-left: 2px solid var(--color-border-line); font-size: var(--cds-font-size-caption); display: grid; gap: var(--cds-gap-xs); }
+.bp-wreasons li { line-height: 1.45; max-width: 40rem; }
+.bp-wreasons .bp-wmeta { color: var(--color-fg-muted); display: block; }
+.bp-walk svg { display: block; }
 .bp-notes { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--cds-gap-sm); }
 .bp-notes li { border-left: 3px solid var(--color-border-line); padding-left: var(--cds-pad-sm); max-width: 48rem; line-height: 1.5; }
 .bp-notes .bp-pending { border-left-color: var(--color-warn); }
@@ -162,6 +179,14 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
     <h2>Where the surplus goes</h2>
     <p class="bp-muted">The operating surplus isn't money left over. Council directs it to reserves and capital projects, and to repaying debt, net of what it draws back from reserves.</p>
     <div class="bp-grid" data-draw="grid-transfers" data-source="statement line_change" id="surplus-grid" data-embeddable></div>
+  </section>
+
+  <section id="walk">
+    <h2>From the City's budget to this one</h2>
+    <p class="bp-muted">The City's budget file counts money moved between its own accounts, such as reserve draws and contributions, as revenue and expense, and it counts some amounts on both sides, such as charges between programs. Budgetpedia's restatement takes those out of the two lines in the steps below. Money moved between accounts reappears as the transfers under “Where the surplus goes”. Each bar is one kind of step; select it to read Budgetpedia's reason for each part. Amounts are as budgeted.</p>
+    <div class="bp-controls" role="group" aria-label="Year" data-draw="walk-years" data-source="walk"></div>
+    <div class="bp-walk" data-draw="walk" data-source="walk" id="walk-panels" data-embeddable></div>
+    <p class="bp-muted" data-draw="walk-foot" data-source="walk"></p>
   </section>
 
   <section id="programs">
@@ -713,6 +738,100 @@ dash.draw('prog-count', (el) => {
       });
     });
   }
+})();
+</script>
+
+<script>
+// The walk from the City's published totals to the restated statement.
+(function () {
+  const W = () => dash.data('walk');
+  const years = () => { const w = W(); return w.status === 'ok' ? [...new Set(w.data.map((r) => r.year))].sort() : []; };
+  const year = () => window.bp.walkYear ?? years().at(-1);
+
+  dash.draw('walk-years', (el) => {
+    el.replaceChildren();
+    years().forEach((y) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = y;
+      b.setAttribute('aria-pressed', String(y === year()));
+      b.addEventListener('click', () => { window.bp.walkYear = y; ['walk-years', 'walk', 'walk-foot'].forEach((n) => dash.draw(n)); el.querySelector('[aria-pressed="true"]')?.focus(); });
+      el.append(b);
+    });
+  });
+
+  dash.draw('walk', (el) => {
+    const w = W(); el.replaceChildren();
+    if (w.status === 'error') { el.textContent = 'This chart couldn\u2019t load its data.'; return; }
+    if (w.status !== 'ok') return;
+    const y = year(), rows = w.data.filter((r) => r.year === y);
+    const fmt = (v) => window.bp.fmt(v, 'nominal');
+    const signed = (v) => (v > 0 ? '+' : '') + fmt(v);
+    // One zero-based scale for every step in the year, both panels, so bars compare across them.
+    const steps = rows.filter((r) => r.kind === 'step');
+    const big = d3.max(steps, (r) => Math.abs(r.amount)) || 1;
+    const BW = 112;  // px for the bar column
+    const hasPos = steps.some((r) => r.amount > 0);
+    const x = d3.scaleLinear().domain([-big, hasPos ? big : 0]).range([0, BW]);
+
+    for (const [measure, title] of [['revenue', 'Revenues'], ['expense', 'Expenses']]) {
+      const rs = rows.filter((r) => r.measure === measure);
+      const start = rs.find((r) => r.kind === 'start'), end = rs.find((r) => r.kind === 'end');
+      const st = rs.filter((r) => r.kind === 'step').sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
+      const card = document.createElement('div'); card.className = 'bp-card';
+      const h = document.createElement('h3'); h.textContent = title + ', ' + y; card.append(h);
+      card.append(total(start.label, start.amount, measure));
+      st.forEach((r) => card.append(step(r, measure)));
+      card.append(total('Restated', end.amount, measure));
+      const ch = document.createElement('p'); ch.className = 'bp-tile-change'; ch.style.marginTop = 'var(--cds-gap-xs)';
+      ch.textContent = signed(end.amount - start.amount) + ' (' + window.bp.pct((end.amount / start.amount - 1) * 100) + ') from the City\u2019s total';
+      card.append(ch);
+      el.append(card);
+    }
+
+    function total(label, v, measure) {
+      const d = document.createElement('div'); d.className = 'bp-wrow bp-wtotal';
+      const a = document.createElement('span'); a.textContent = label;
+      const b = document.createElement('span');
+      const c = document.createElement('span'); c.className = 'bp-wamt'; c.textContent = fmt(v);
+      c.setAttribute('data-source', 'walk'); c.setAttribute('data-field', 'amount');
+      c.setAttribute('data-where', 'year=' + y + '&measure=' + measure + '&label=' + window.bp.enc(label === 'Restated' ? 'Restated' : 'As the City published it'));
+      d.append(a, b, c); return d;
+    }
+
+    function step(r, measure) {
+      const det = document.createElement('details');
+      const sum = document.createElement('summary'); sum.className = 'bp-wrow';
+      const a = document.createElement('span'); a.className = 'bp-wlabel'; a.textContent = r.label;
+      const svgWrap = document.createElement('span');
+      const svg = d3.select(svgWrap).append('svg').attr('viewBox', '0 0 ' + BW + ' 14').attr('preserveAspectRatio', 'none')
+        .attr('width', '100%').attr('height', 14).attr('aria-hidden', 'true');
+      svg.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', 0).attr('y2', 14).style('stroke', 'var(--cds-chart-axis)').attr('vector-effect', 'non-scaling-stroke');
+      const wv = Math.max(2, Math.abs(x(r.amount) - x(0)));
+      svg.append('rect').attr('x', r.amount < 0 ? x(0) - wv : x(0)).attr('width', wv).attr('y', 3).attr('height', 8).attr('rx', 2)
+        .style('fill', dash.colors[0]);
+      const c = document.createElement('span'); c.className = 'bp-wamt'; c.textContent = signed(r.amount);
+      c.setAttribute('data-source', 'walk'); c.setAttribute('data-field', 'amount');
+      c.setAttribute('data-where', 'year=' + y + '&measure=' + measure + '&label=' + window.bp.enc(r.label));
+      sum.append(a, svgWrap, c);
+      sum.setAttribute('aria-label', r.label + ', ' + signed(r.amount) + '. Show Budgetpedia\u2019s reasons.');
+      const ul = document.createElement('ul'); ul.className = 'bp-wreasons';
+      r.reasons.forEach((q) => {
+        const li = document.createElement('li');
+        const m = document.createElement('span'); m.className = 'bp-wmeta';
+        m.textContent = 'Step ' + q.step + ' \u00b7 ' + q.rows + (q.rows === 1 ? ' row' : ' rows') + ' \u00b7 ' + signed(q.amount);
+        li.append(m, q.reason); ul.append(li);
+      });
+      det.append(sum, ul); return det;
+    }
+  });
+
+  dash.draw('walk-foot', (el) => {
+    const w = W(), y = year();
+    if (w.status !== 'ok') { el.textContent = ''; return; }
+    const r = w.data.filter((d) => d.year === y);
+    const rv = r.find((d) => d.measure === 'revenue' && d.kind === 'end'), ex = r.find((d) => d.measure === 'expense' && d.kind === 'end');
+    el.textContent = 'A step that appears in both panels with the same amount, such as charges between programs, counted the money twice and leaves the surplus unchanged. Restated revenues less expenses give the operating surplus of ' +
+      window.bp.fmt(rv.amount - ex.amount, 'nominal') + ' in ' + y + '. Step names and groupings are this page\u2019s; the amounts and reasons are Budgetpedia\u2019s, from its reconciliation file for each year.';
+  });
 })();
 </script>
 </main>
