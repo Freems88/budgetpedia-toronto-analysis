@@ -253,7 +253,8 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 
   <section id="growth">
     <h2>What drove the change</h2>
-    <p class="bp-muted">Pick a line and two years to see which programs account for its change. Programs whose name changed between years can’t be followed one by one yet (note H03), so they’re added together as one bar; the bars always add up to the line’s change. “Per resident” shows amounts after inflation.</p>
+    <p class="bp-muted">Pick a line and two years to see which programs account for its change. “Net of program revenues” takes each program’s own revenues (fares, fees, money from other governments) off its expenses, so a cost another government pays for doesn’t look like a pressure on the City. Programs whose name changed between years can’t be followed one by one yet (note H03), so they’re added together as one bar; the bars always add up to the line’s change. “Per resident” shows amounts after inflation.</p>
+    <div class="bp-controls" role="group" aria-label="Show" data-draw="growth-view" data-source="growth"></div>
     <div class="bp-gpick" data-draw="growth-pick" data-source="growth"></div>
     <p class="bp-lede" data-draw="growth-sentence" data-source="growth"></p>
     <div class="bp-card bp-growth-card" data-draw="growth-chart" data-source="growth" id="growth-chart" data-embeddable></div>
@@ -960,13 +961,20 @@ dash.draw('prog-count', (el) => {
     const pos = new Map(s.status === 'ok' ? s.data.map((r) => [r.line_id, r.position]) : []);
     const ids = [...new Set(data.map((r) => r.line_id))].sort((a, b) => (pos.get(a) ?? 0) - (pos.get(b) ?? 0));
     return [{ id: 'all|Expenses', label: 'All expenses', item: 'Expenses' }, { id: 'all|Revenues', label: 'All revenues', item: 'Revenues' }]
-      .concat(ids.map((id) => { const [, item, group] = id.split('|'); return { id, label: group, item }; }));
+      .concat(ids.map((id) => { const [, item, group] = id.split('|'); return { id, label: group, item }; }))
+      .filter((L) => L.item === st.view);
   }
-  const pick = (r, id) => id.startsWith('all|') ? r.line_id.split('|')[1] === id.slice(4) : r.line_id === id;
+  const NET = 'net';
+  const isNet = () => st.line === NET;
+  const pick = (r, id) => id === NET ? true : id.startsWith('all|') ? r.line_id.split('|')[1] === id.slice(4) : r.line_id === id;
+  // In the net view a program's revenues count against its expenses.
+  const val = (r, m) => (isNet() && r.line_id.split('|')[1] === 'Revenues' ? -1 : 1) * r[m];
 
   function state(data) {
     const ys = [...new Set(data.map((r) => r.year))].sort();
-    if (!st.line) st.line = 'all|Expenses';
+    if (!st.view) st.view = 'Expenses';
+    if (st.view === 'Net') st.line = NET;
+    else if (!st.line || st.line === NET || !(st.line.startsWith('all|' + st.view) || st.line.split('|')[1] === st.view)) st.line = 'all|' + st.view;
     if (!ys.includes(st.y0)) st.y0 = ys[0];
     if (!ys.includes(st.y1)) st.y1 = ys.at(-1);
     return ys;
@@ -978,12 +986,26 @@ dash.draw('prog-count', (el) => {
     for (const r of data) {
       if (!pick(r, st.line) || (r.year !== st.y0 && r.year !== st.y1)) continue;
       const e = by.get(r.program) || { program: r.program, matched: r.matched, a: 0, b: 0 };
-      if (r.year === st.y0) e.a += r[m]; if (r.year === st.y1) e.b += r[m];
+      if (r.year === st.y0) e.a += val(r, m); if (r.year === st.y1) e.b += val(r, m);
       by.set(r.program, e);
     }
     const all = [...by.values()].map((e) => ({ ...e, d: e.b - e.a }));
     return { all, total: { a: d3.sum(all, (e) => e.a), b: d3.sum(all, (e) => e.b) } };
   }
+
+  dash.draw('growth-view', (el) => {
+    el.replaceChildren();
+    if (!st.view) st.view = 'Expenses';
+    [['Expenses', 'Expenses'], ['Revenues', 'Revenues'], ['Net', 'Net of program revenues']].forEach(([k, t]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = t;
+      b.setAttribute('aria-pressed', String(st.view === k));
+      b.addEventListener('click', () => {
+        st.view = k; ['growth-view', 'growth-pick'].forEach((n) => dash.draw(n)); redraw();
+        el.querySelector('[aria-pressed="true"]')?.focus();
+      });
+      el.append(b);
+    });
+  });
 
   dash.draw('growth-pick', (el) => {
     const g = G(); el.replaceChildren();
@@ -991,6 +1013,7 @@ dash.draw('prog-count', (el) => {
     const ys = state(g.data);
     const lab = (t, ctl) => { const l = document.createElement('label'); l.append(t + ' ', ctl); el.append(l); };
     const sel = document.createElement('select');
+    if (!isNet()) {
     let og;
     lines(g.data).forEach((L) => {
       if (!og || og.label !== L.item) { og = document.createElement('optgroup'); og.label = L.item; sel.append(og); }
@@ -998,6 +1021,7 @@ dash.draw('prog-count', (el) => {
     });
     sel.addEventListener('change', () => { st.line = sel.value; redraw(); });
     lab('Line', sel);
+    }
     for (const [k, t] of [['y0', 'From'], ['y1', 'to']]) {
       const ysel = document.createElement('select');
       ys.forEach((y) => ysel.append(new Option(y, y, false, y === st[k])));
@@ -1011,7 +1035,27 @@ dash.draw('prog-count', (el) => {
   });
   const redraw = () => ['growth-sentence', 'growth-chart'].forEach((n) => dash.draw(n));
 
-  function lineLabel(data) { return lines(data).find((L) => L.id === st.line)?.label ?? ''; }
+  function lineLabel(data) { return isNet() ? 'Expenses less program revenues' : lines(data).find((L) => L.id === st.line)?.label ?? ''; }
+
+  // Net view: which programs added most to what general revenue has to cover, and any program whose
+  // own revenues covered most of a large rise in its expenses.
+  function netSentence(data, all, total, list) {
+    const top = all.filter((e) => e.matched && e.d > 0).sort((a, b) => b.d - a.d).slice(0, 3);
+    let t = 'After their own revenues, ' + list(top.map((e) => e.program + ' (' + signed(e.d) + ')')) +
+      ' added the most to the City\u2019s net costs from ' + st.y0 + ' to ' + st.y1 + (measure() === 'real' ? ', after inflation' : '') + '.';
+    const m = measure(), gross = new Map();
+    for (const r of data) {
+      if (!r.matched || r.line_id.split('|')[1] !== 'Expenses' || (r.year !== st.y0 && r.year !== st.y1)) continue;
+      gross.set(r.program, (gross.get(r.program) || 0) + (r.year === st.y1 ? r[m] : -r[m]));
+    }
+    const big = all.filter((e) => e.matched && (gross.get(e.program) || 0) > 0 && Math.abs(e.d) < 0.25 * gross.get(e.program))
+      .sort((a, b) => gross.get(b.program) - gross.get(a.program))[0];
+    if (big && gross.get(big.program) >= 0.1 * Math.abs(top[0]?.d || 0))
+      t += ' ' + big.program + (big.program.endsWith('s') ? '\u2019' : '\u2019s') + ' expenses rose ' + fmt(gross.get(big.program)) + ', but its own revenues rose with them, leaving ' + signed(big.d) + ' net.';
+    const un = all.find((e) => !e.matched);
+    if (un && Math.abs(un.d) >= 1e6) t += ' Property tax and other general revenue aren\u2019t assigned to programs; with renamed programs they come to ' + signed(un.d) + '.';
+    return t;
+  }
 
   dash.draw('growth-sentence', (el) => {
     const g = G();
@@ -1030,6 +1074,7 @@ dash.draw('prog-count', (el) => {
     if (!has.includes(st.y0) || !has.includes(st.y1)) {
       el.textContent = label + ' has amounts only in ' + list(has.map(String)) + '. Pick two of those years.'; return;
     }
+    if (isNet()) { el.textContent = netSentence(g.data, all, total, list); return; }
     let t;
     if (total.a < 0 || total.b < 0) {  // offsets: amounts that lower expenses
       t = label + ' went from ' + fmt(total.a) + ' in ' + st.y0 + ' to ' + fmt(total.b) + ' in ' + st.y1 + real + ', a change of ' + signed(d) + '.';
@@ -1059,7 +1104,7 @@ dash.draw('prog-count', (el) => {
     const items = shown.map((e) => ({ ...e, label: e.program }));
     if (rest.length) items.push({ label: rest.length + ' other programs', a: d3.sum(rest, (e) => e.a), b: d3.sum(rest, (e) => e.b), d: d3.sum(rest, (e) => e.d), soft: true });
     const un = all.find((e) => !e.matched);
-    if (un && Math.round(un.d) !== 0) items.push({ ...un, label: 'Renamed or reorganized programs', soft: true, note: 'H03' });
+    if (un && Math.round(un.d) !== 0) items.push({ ...un, label: isNet() ? 'Renamed programs and general revenue' : 'Renamed or reorganized programs', soft: true, note: 'H03' });
     const big = d3.max(items, (e) => Math.abs(e.d)) || 1;
     const neg = items.some((e) => e.d < 0), pos = items.some((e) => e.d > 0);
     const BW = 200;
@@ -1097,18 +1142,19 @@ dash.draw('prog-count', (el) => {
     });
     const tot = document.createElement('div'); tot.className = 'bp-grow bp-wtotal';
     tot.style.borderTop = '1px solid var(--color-border-line)';
-    tot.append(Object.assign(document.createElement('span'), { textContent: 'Change in the line' }), document.createElement('span'),
+    tot.append(Object.assign(document.createElement('span'), { textContent: isNet() ? 'Change in expenses less revenues' : 'Change in the line' }), document.createElement('span'),
       Object.assign(document.createElement('span'), { className: 'bp-wamt', textContent: signed(total.b - total.a) }));
     el.append(tot);
     // Line notes from the statement, for the two years shown.
     const s = dash.data('statement');
     if (s.status === 'ok') {
       const ids = [...new Set(s.data.filter((r) => (r.year === st.y0 || r.year === st.y1) &&
-        (st.line.startsWith('all|') ? (r.line_id === 'Operating|' + st.line.slice(4) + '|') : r.line_id === st.line))
+        (isNet() ? (r.line_id === 'Operating|Expenses|' || r.line_id === 'Operating|Revenues|') : st.line.startsWith('all|') ? (r.line_id === 'Operating|' + st.line.slice(4) + '|') : r.line_id === st.line))
         .flatMap((r) => (r.caveats || '').split(';').filter(Boolean)))];
       const n = document.createElement('p'); n.className = 'bp-muted'; n.style.margin = 'var(--cds-gap-sm) 0 0';
       n.append((measure() === 'real' ? 'After inflation, in constant dollars. ' : 'As budgeted. ') +
-        'Grey bars are groups of programs. Charges between divisions are left out.');
+        'Grey bars are groups of programs. Charges between divisions are left out.' +
+        (isNet() ? ' Net is a program\u2019s expenses less its own revenues. Property tax, land transfer tax and other general revenue belong to no program, so they sit in the grey bar for renamed programs, which is why it is large and negative.' : ''));
       if (ids.length) { n.append(' Notes on this line: '); ids.forEach((x, i) => { if (i) n.append(', '); const a = document.createElement('a'); a.href = '#note-' + x; a.textContent = x; n.append(a); }); n.append('.'); }
       el.append(n);
     }

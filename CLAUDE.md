@@ -69,6 +69,9 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
   `match_program` show in the detail, because a line-wide caveat is about rows that may be in any program.
 - Program table: % bars are capped at 100%, with a › past that, and there's a dollar-change column beside them.
   That's because growth from small bases (Housing Secretariat, +6,000% from 2020) would otherwise set the scale.
+- "What drove the change" has an Expenses | Revenues | Net of program revenues toggle. Net is a program's expenses
+  less its own revenues (from `growth.json`, no new data). Property tax and other general revenue sit in the unmatched
+  bar, so the page labels it "Renamed programs and general revenue" and says why it's large and negative.
 - Test locally with `python -m http.server 8765 --bind 127.0.0.1 --directory out/site`.
 - GitHub Pages caches about 10 minutes, so a fresh deploy can briefly look stale in a browser.
 - Credits in the page footer are required by the licences (Budgetpedia CC BY 4.0, Open Government
