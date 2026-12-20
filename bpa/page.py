@@ -96,6 +96,40 @@ def _walk(repo: Path, years: list[int], st: pd.DataFrame, manifest: dict) -> dic
 
 
 
+UNMATCHED = "Programs not matched across years"
+
+
+def _growth(nrows: pd.DataFrame, matched: set, years: list[int], st: pd.DataFrame,
+            cpi: pd.Series, base: int, manifest: dict) -> dict:
+    """Each statement group line, split by program, so a change between two years can be put down
+    to the programs that made it. Programs whose name isn't the same in every year are summed into one
+    row per year, so the parts always add up to the statement line. Internal charges are left out,
+    as everywhere else on the page."""
+    r = nrows[nrows["adj_type"].isin(["expense", "revenue"]) & (nrows["group"] != "Internal charges")].copy()
+    r["item"] = r["adj_type"].map({"expense": "Expenses", "revenue": "Revenues"})
+    r["who"] = r["program_canonical"].where(r["program_canonical"].isin(matched), UNMATCHED)
+    g = r.groupby(["item", "group", "who", "year"])["value"].sum().reset_index()
+    # Contract: the parts of each line add up to the statement's line, every year.
+    stg = st[st["level"] == "group"].set_index(["year", "item", "group"])["value"]
+    tot = g.groupby(["year", "item", "group"])["value"].sum()
+    bad = [(k, v, stg.get(k)) for k, v in tot.items() if stg.get(k) is None or abs(v - stg[k]) > config.CENTS_TOLERANCE * 10]
+    if bad:
+        raise WalkError(f"growth: program parts don't add up to the statement line: {bad[:3]}")
+    rows = []
+    for x in g.itertuples():
+        if round(x.value) == 0:
+            continue
+        c = cpi.get(x.year, cpi.iloc[-1])
+        rows.append({"line_id": f"Operating|{x.item}|{x.group}", "program": x.who, "matched": x.who != UNMATCHED,
+                     "year": int(x.year), "nominal": _num(x.value), "real": _num(x.value * cpi[base] / c)})
+    return {
+        "rows": rows,
+        "meta": _meta(manifest, "output/{year}.normalized-budget.csv; output/{year}.statement.csv")
+                + [{"label": "Lines", "value": "Statement group lines under Revenues and Expenses, except Internal charges."},
+                   {"label": "Programs", "value": f"Programs named the same in every year, one row each; all others summed as '{UNMATCHED}'. The parts add up to the statement line (checked at build)."}],
+    }
+
+
 def build(repo: Path, out: Path, manifest: dict) -> Path:
     years, _ = readiness.eligible_years(repo, "published")
     st = statement_trends.build(repo, years)
@@ -200,6 +234,7 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
                    {"label": "Left out", "value": "Internal transfers (adj_type = transfer), such as reserve draws booked in a program."}],
     }
     walk = _walk(repo, years, st, manifest)
+    growth = _growth(nrows, set(by_prog.index), years, st, cpi, base, manifest)
 
     page_years = set(years)
     notes = []
@@ -218,6 +253,6 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
 
     d = out / "page"
     d.mkdir(parents=True, exist_ok=True)
-    for name, doc in (("statement", statement_doc()), ("programs", programs), ("program_detail", detail), ("walk", walk), ("notes", notes_doc)):
+    for name, doc in (("statement", statement_doc()), ("programs", programs), ("program_detail", detail), ("walk", walk), ("growth", growth), ("notes", notes_doc)):
         (d / f"{name}.json").write_text(json.dumps(doc, indent=1, allow_nan=False), encoding="utf-8")
     return d

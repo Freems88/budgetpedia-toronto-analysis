@@ -120,6 +120,17 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 .bp-wreasons li { line-height: 1.45; max-width: 40rem; }
 .bp-wreasons .bp-wmeta { color: var(--color-fg-muted); display: block; }
 .bp-walk svg { display: block; }
+.bp-gpick { display: flex; flex-wrap: wrap; gap: var(--cds-gap-sm) var(--cds-gap-md); align-items: center; margin: var(--cds-gap-md) 0; font-size: var(--cds-font-size-caption); }
+.bp-gpick select { font: inherit; padding: var(--cds-pad-xs) var(--cds-pad-sm); border: 1px solid var(--color-border-line); background: var(--color-panel); color: var(--color-fg); border-radius: var(--cds-radius); }
+.bp-gpick select:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
+.bp-grow { display: grid; grid-template-columns: minmax(0, 16rem) minmax(6rem, 1fr) 6rem; align-items: center; gap: var(--cds-gap-sm); font-size: var(--cds-font-size-caption); padding: 3px var(--cds-pad-xs); font-variant-numeric: tabular-nums; border-radius: 4px; }
+.bp-grow:hover { background: var(--color-border-line); }
+.bp-grow .bp-wamt { text-align: right; white-space: nowrap; }
+.bp-grow.bp-wtotal { font-size: var(--cds-font-size-body); }
+.bp-grow.bp-wtotal:hover { background: none; }
+.bp-grow.bp-gsoft { color: var(--color-fg-muted); }
+.bp-growth-card { max-width: 52rem; }
+@media (max-width: 30rem) { .bp-grow { grid-template-columns: minmax(0, 1fr) 3.5rem 4.5rem; } }
 .bp-notes { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--cds-gap-sm); }
 .bp-notes li { border-left: 3px solid var(--color-border-line); padding-left: var(--cds-pad-sm); max-width: 48rem; line-height: 1.5; }
 .bp-notes .bp-pending { border-left-color: var(--color-warn); }
@@ -195,6 +206,14 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
     <div class="bp-table-wrap" id="programs-table-wrap" data-embeddable>
       <table data-draw="programs-table" data-source="programs" data-row-key="program" aria-label="Expenses by program"></table>
     </div>
+  </section>
+
+  <section id="growth">
+    <h2>What drove the change</h2>
+    <p class="bp-muted">Pick a line and two years to see which programs account for its change. Programs whose name changed between years can’t be followed one by one yet (note H03), so they’re added together as one bar; the bars always add up to the line’s change. “Per resident” shows amounts after inflation.</p>
+    <div class="bp-gpick" data-draw="growth-pick" data-source="growth"></div>
+    <p class="bp-lede" data-draw="growth-sentence" data-source="growth"></p>
+    <div class="bp-card bp-growth-card" data-draw="growth-chart" data-source="growth" id="growth-chart" data-embeddable></div>
   </section>
 
   <section id="notes">
@@ -291,7 +310,7 @@ document.querySelectorAll('#measure button').forEach((btn) => {
     window.bp.measure = btn.getAttribute('data-measure');
     document.querySelectorAll('#measure button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
     ['tile-rev', 'tile-exp', 'tile-sur', 'tile-rev-change', 'tile-exp-change', 'tile-sur-change',
-     'grid-revenues', 'grid-expenses', 'grid-transfers', 'programs-table'].forEach((n) => dash.draw(n));
+     'grid-revenues', 'grid-expenses', 'grid-transfers', 'programs-table', 'growth-sentence', 'growth-chart'].forEach((n) => dash.draw(n));
   });
 });
 </script>
@@ -831,6 +850,178 @@ dash.draw('prog-count', (el) => {
     const rv = r.find((d) => d.measure === 'revenue' && d.kind === 'end'), ex = r.find((d) => d.measure === 'expense' && d.kind === 'end');
     el.textContent = 'A step that appears in both panels with the same amount, such as charges between programs, counted the money twice and leaves the surplus unchanged. Restated revenues less expenses give the operating surplus of ' +
       window.bp.fmt(rv.amount - ex.amount, 'nominal') + ' in ' + y + '. Step names and groupings are this page\u2019s; the amounts and reasons are Budgetpedia\u2019s, from its reconciliation file for each year.';
+  });
+})();
+</script>
+
+<script>
+// What drove the change: a statement line's change between two years, split by program.
+(function () {
+  const G = () => dash.data('growth');
+  const UNMATCHED = 'Programs not matched across years';
+  const TOP = 10;
+  const st = window.bp.growth = window.bp.growth || {};
+  const fmt = (v) => window.bp.fmt(v, 'nominal');
+  const signed = (v) => (v > 0 ? '+' : v < 0 ? '' : '') + fmt(v);
+  const measure = () => window.bp.measure === 'nominal' ? 'nominal' : 'real';
+
+  function lines(data) {
+    const s = dash.data('statement');
+    const pos = new Map(s.status === 'ok' ? s.data.map((r) => [r.line_id, r.position]) : []);
+    const ids = [...new Set(data.map((r) => r.line_id))].sort((a, b) => (pos.get(a) ?? 0) - (pos.get(b) ?? 0));
+    return [{ id: 'all|Expenses', label: 'All expenses', item: 'Expenses' }, { id: 'all|Revenues', label: 'All revenues', item: 'Revenues' }]
+      .concat(ids.map((id) => { const [, item, group] = id.split('|'); return { id, label: group, item }; }));
+  }
+  const pick = (r, id) => id.startsWith('all|') ? r.line_id.split('|')[1] === id.slice(4) : r.line_id === id;
+
+  function state(data) {
+    const ys = [...new Set(data.map((r) => r.year))].sort();
+    if (!st.line) st.line = 'all|Expenses';
+    if (!ys.includes(st.y0)) st.y0 = ys[0];
+    if (!ys.includes(st.y1)) st.y1 = ys.at(-1);
+    return ys;
+  }
+
+  // Change per program between y0 and y1 on the chosen line.
+  function changes(data) {
+    const m = measure(), by = new Map();
+    for (const r of data) {
+      if (!pick(r, st.line) || (r.year !== st.y0 && r.year !== st.y1)) continue;
+      const e = by.get(r.program) || { program: r.program, matched: r.matched, a: 0, b: 0 };
+      if (r.year === st.y0) e.a += r[m]; if (r.year === st.y1) e.b += r[m];
+      by.set(r.program, e);
+    }
+    const all = [...by.values()].map((e) => ({ ...e, d: e.b - e.a }));
+    return { all, total: { a: d3.sum(all, (e) => e.a), b: d3.sum(all, (e) => e.b) } };
+  }
+
+  dash.draw('growth-pick', (el) => {
+    const g = G(); el.replaceChildren();
+    if (g.status !== 'ok') return;
+    const ys = state(g.data);
+    const lab = (t, ctl) => { const l = document.createElement('label'); l.append(t + ' ', ctl); el.append(l); };
+    const sel = document.createElement('select');
+    let og;
+    lines(g.data).forEach((L) => {
+      if (!og || og.label !== L.item) { og = document.createElement('optgroup'); og.label = L.item; sel.append(og); }
+      const o = new Option(L.label, L.id, false, L.id === st.line); og.append(o);
+    });
+    sel.addEventListener('change', () => { st.line = sel.value; redraw(); });
+    lab('Line', sel);
+    for (const [k, t] of [['y0', 'From'], ['y1', 'to']]) {
+      const ysel = document.createElement('select');
+      ys.forEach((y) => ysel.append(new Option(y, y, false, y === st[k])));
+      ysel.addEventListener('change', () => {
+        st[k] = +ysel.value;
+        if (st.y0 > st.y1) [st.y0, st.y1] = [st.y1, st.y0];
+        dash.draw('growth-pick'); redraw();
+      });
+      lab(t, ysel);
+    }
+  });
+  const redraw = () => ['growth-sentence', 'growth-chart'].forEach((n) => dash.draw(n));
+
+  function lineLabel(data) { return lines(data).find((L) => L.id === st.line)?.label ?? ''; }
+
+  dash.draw('growth-sentence', (el) => {
+    const g = G();
+    if (g.status !== 'ok') { el.textContent = ''; return; }
+    state(g.data);
+    if (st.y0 === st.y1) { el.textContent = 'Pick two different years.'; return; }
+    const { all, total } = changes(g.data), d = total.b - total.a;
+    const label = lineLabel(g.data);
+    const list = (xs) => xs.length < 3 ? xs.join(' and ') : xs.slice(0, -1).join(', ') + ', and ' + xs.at(-1);
+    // Name at most three programs, and only those with at least 5% of the line's change.
+    const top = all.filter((e) => e.matched && Math.sign(e.d) === Math.sign(d) && Math.abs(e.d) >= 0.05 * Math.abs(d))
+      .sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 3);
+    const un = all.find((e) => !e.matched);
+    const real = measure() === 'real' ? ' after inflation' : '';
+    const has = [...new Set(g.data.filter((r) => pick(r, st.line)).map((r) => r.year))].sort();
+    if (!has.includes(st.y0) || !has.includes(st.y1)) {
+      el.textContent = label + ' has amounts only in ' + list(has.map(String)) + '. Pick two of those years.'; return;
+    }
+    let t;
+    if (total.a < 0 || total.b < 0) {  // offsets: amounts that lower expenses
+      t = label + ' went from ' + fmt(total.a) + ' in ' + st.y0 + ' to ' + fmt(total.b) + ' in ' + st.y1 + real + ', a change of ' + signed(d) + '.';
+    } else {
+      t = label + (d >= 0 ? ' rose ' : ' fell ') + fmt(Math.abs(d)) + real + ' from ' + st.y0 + ' to ' + st.y1 +
+        (total.a ? ' (' + window.bp.pct((total.b / total.a - 1) * 100) + ')' : '') + '.';
+    }
+    const word = (total.a < 0 || total.b < 0) ? 'contribution' : d >= 0 ? 'increase' : 'decrease';
+    if (top.length) t += ' The largest ' + word + (top.length === 1 ? ' is' : 's are') +
+      ' in ' + list(top.map((e) => e.program + ' (' + signed(e.d) + ')')) + '.';
+    if (un && Math.abs(un.d) >= 1e6) t += ' Programs that were renamed or reorganized account for ' + signed(un.d) + ' together.';
+    el.textContent = t;
+  });
+
+  dash.draw('growth-chart', (el) => {
+    const g = G(); el.replaceChildren();
+    if (g.status === 'error') { el.textContent = 'This chart couldn\u2019t load its data.'; return; }
+    if (g.status !== 'ok') return;
+    state(g.data);
+    if (st.y0 === st.y1) return;
+    const has = new Set(g.data.filter((r) => pick(r, st.line)).map((r) => r.year));
+    if (!has.has(st.y0) || !has.has(st.y1)) { el.hidden = true; return; }
+    el.hidden = false;
+    const { all, total } = changes(g.data);
+    const matched = all.filter((e) => e.matched && Math.round(e.d) !== 0).sort((a, b) => Math.abs(b.d) - Math.abs(a.d));
+    const shown = matched.slice(0, TOP), rest = matched.slice(TOP);
+    const items = shown.map((e) => ({ ...e, label: e.program }));
+    if (rest.length) items.push({ label: rest.length + ' other programs', a: d3.sum(rest, (e) => e.a), b: d3.sum(rest, (e) => e.b), d: d3.sum(rest, (e) => e.d), soft: true });
+    const un = all.find((e) => !e.matched);
+    if (un && Math.round(un.d) !== 0) items.push({ ...un, label: 'Renamed or reorganized programs', soft: true, note: 'H03' });
+    const big = d3.max(items, (e) => Math.abs(e.d)) || 1;
+    const neg = items.some((e) => e.d < 0), pos = items.some((e) => e.d > 0);
+    const BW = 200;
+    const x = d3.scaleLinear().domain([neg ? -big : 0, pos ? big : 0]).range([0, BW]);
+    const tip = sparkTip();
+    const head = document.createElement('div'); head.className = 'bp-grow bp-wtotal';
+    head.append(Object.assign(document.createElement('span'), { textContent: lineLabel(g.data) + ', ' + st.y0 + ' to ' + st.y1 }), document.createElement('span'),
+      Object.assign(document.createElement('span'), { className: 'bp-wamt', textContent: 'Change' }));
+    el.append(head);
+    items.forEach((e) => {
+      const row = document.createElement('div'); row.className = 'bp-grow' + (e.soft ? ' bp-gsoft' : '');
+      const a = document.createElement('span'); a.textContent = e.label;
+      if (e.note) { const n = document.createElement('a'); n.href = '#note-' + e.note; n.textContent = e.note; n.className = 'bp-sm-notes'; a.append(' ', n); }
+      const bw = document.createElement('span');
+      const svg = d3.select(bw).append('svg').attr('viewBox', '0 0 ' + BW + ' 14').attr('preserveAspectRatio', 'none')
+        .attr('width', '100%').attr('height', 14).attr('aria-hidden', 'true');
+      svg.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', 0).attr('y2', 14).style('stroke', 'var(--cds-chart-axis)').attr('vector-effect', 'non-scaling-stroke');
+      const w = Math.max(1.5, Math.abs(x(e.d) - x(0)));
+      svg.append('rect').attr('x', e.d < 0 ? x(0) - w : x(0)).attr('width', w).attr('y', 3).attr('height', 8)
+        .style('fill', e.soft ? 'var(--cds-chart-muted)' : dash.colors[0]);
+      const c = document.createElement('span'); c.className = 'bp-wamt'; c.textContent = signed(e.d);
+      c.setAttribute('data-source', 'growth');
+      row.append(a, bw, c);
+      row.setAttribute('aria-label', e.label + ': ' + fmt(e.a) + ' in ' + st.y0 + ', ' + fmt(e.b) + ' in ' + st.y1 + ', change ' + signed(e.d));
+      row.addEventListener('pointermove', (ev) => {
+        tip.replaceChildren();
+        const b = document.createElement('b'); b.textContent = e.label; tip.append(b, document.createElement('br'),
+          st.y0 + ': ' + fmt(e.a) + ' \u2192 ' + st.y1 + ': ' + fmt(e.b));
+        tip.hidden = false;
+        tip.style.left = Math.min(ev.clientX + 12, innerWidth - tip.offsetWidth - 8) + 'px';
+        tip.style.top = (ev.clientY - tip.offsetHeight - 10) + 'px';
+      });
+      row.addEventListener('pointerleave', () => { tip.hidden = true; });
+      el.append(row);
+    });
+    const tot = document.createElement('div'); tot.className = 'bp-grow bp-wtotal';
+    tot.style.borderTop = '1px solid var(--color-border-line)';
+    tot.append(Object.assign(document.createElement('span'), { textContent: 'Change in the line' }), document.createElement('span'),
+      Object.assign(document.createElement('span'), { className: 'bp-wamt', textContent: signed(total.b - total.a) }));
+    el.append(tot);
+    // Line notes from the statement, for the two years shown.
+    const s = dash.data('statement');
+    if (s.status === 'ok') {
+      const ids = [...new Set(s.data.filter((r) => (r.year === st.y0 || r.year === st.y1) &&
+        (st.line.startsWith('all|') ? (r.line_id === 'Operating|' + st.line.slice(4) + '|') : r.line_id === st.line))
+        .flatMap((r) => (r.caveats || '').split(';').filter(Boolean)))];
+      const n = document.createElement('p'); n.className = 'bp-muted'; n.style.margin = 'var(--cds-gap-sm) 0 0';
+      n.append((measure() === 'real' ? 'After inflation, in constant dollars. ' : 'As budgeted. ') +
+        'Grey bars are groups of programs. Charges between divisions are left out.');
+      if (ids.length) { n.append(' Notes on this line: '); ids.forEach((x, i) => { if (i) n.append(', '); const a = document.createElement('a'); a.href = '#note-' + x; a.textContent = x; n.append(a); }); n.append('.'); }
+      el.append(n);
+    }
   });
 })();
 </script>
