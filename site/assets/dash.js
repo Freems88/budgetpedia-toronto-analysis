@@ -8,6 +8,7 @@ window.dash = (function () {
     program_detail: 'data/program_detail.json',
     walk: 'data/walk.json',
     growth: 'data/growth.json',
+    reserves: 'data/reserves.json',
     notes: 'data/notes.json',
   };
   const state = {};

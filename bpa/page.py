@@ -130,6 +130,47 @@ def _growth(nrows: pd.DataFrame, matched: set, years: list[int], st: pd.DataFram
     }
 
 
+RESERVE_LINES = {"Contributions from reserves": ("from", -1), "Contributions to reserves": ("into", 1)}
+
+
+def _reserves(nrows: pd.DataFrame, st: pd.DataFrame, base: int, manifest: dict) -> dict:
+    """Reserve draws and contributions by program, each year with the program names that year uses.
+
+    Upstream's rows name the program and a general kind of account, not the reserve fund, so this
+    is who draws and who contributes, not which fund. No names are matched across years. Both
+    directions are shown positive. The parts add up to the two statement lines (checked here).
+    """
+    r = nrows[nrows["adj_category"].isin(RESERVE_LINES)].copy()
+    r["direction"] = r["adj_category"].map(lambda c: RESERVE_LINES[c][0])
+    r["v"] = r["value"] * r["adj_category"].map(lambda c: RESERVE_LINES[c][1])
+    g = r.groupby(["year", "direction", "program"])["v"].sum().reset_index()
+    items = st[(st["section"] == "Internal transfers") & (st["level"] == "item")].set_index(["year", "item"])
+    for (y, d), part in g.groupby(["year", "direction"]):
+        item = next(k for k, (dd, _) in RESERVE_LINES.items() if dd == d)
+        want = items.loc[(y, item), "value"] * RESERVE_LINES[item][1]
+        if abs(part["v"].sum() - want) > config.CENTS_TOLERANCE * 10:
+            raise WalkError(f"reserves: {y} {item} by program is {part['v'].sum():,.2f}, the statement says {want:,.2f}.")
+    f = st.groupby("year").agg(cpi=("cpi", "first"), pop=("population", "first"),
+                               est=("cpi_basis", lambda s: s.str.startswith("ESTIMATE").any()))
+    f["est"] = f["est"] | st.groupby("year")["population_basis"].agg(lambda s: s.str.startswith("ESTIMATE").any())
+    cb = f.loc[base, "cpi"]
+    rows = []
+    for x in g.sort_values(["year", "direction", "v"], ascending=[True, True, False]).itertuples():
+        if round(x.v) == 0:
+            continue
+        real = x.v * cb / f.loc[x.year, "cpi"]
+        rows.append({"year": int(x.year), "direction": x.direction, "program": x.program,
+                     "nominal": _num(x.v), "real": _num(real), "real_per_resident": _num(real / f.loc[x.year, "pop"], 2),
+                     "estimated_real": bool(f.loc[x.year, "est"])})
+    return {
+        "rows": rows,
+        "meta": _meta(manifest, "output/{year}.normalized-budget.csv; output/{year}.statement.csv")
+                + [{"label": "Rows", "value": "adj_category 'Contributions from reserves' (direction 'from') and 'Contributions to reserves' (direction 'into'), summed by program. Both shown positive."},
+                   {"label": "Programs", "value": "As named in each year's file; not matched across years. The parts add up to the statement lines (checked at build)."},
+                   {"label": "Not here", "value": "Which reserve or reserve fund: upstream's rows don't name it."}],
+    }
+
+
 def build(repo: Path, out: Path, manifest: dict) -> Path:
     years, _ = readiness.eligible_years(repo, "published")
     st = statement_trends.build(repo, years)
@@ -209,9 +250,14 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
     parts.append(e.assign(service=e["service"].str.strip())
                  .groupby(["program_canonical", "year", "service"])["value"].sum().reset_index()
                  .assign(kind="service", item="Expenses").rename(columns={"service": "label"}))
+    res = pr[pr["adj_category"].isin(RESERVE_LINES)]
+    parts.append(res.assign(value=res["value"] * res["adj_category"].map(lambda c: RESERVE_LINES[c][1]))
+                 .groupby(["program_canonical", "year", "adj_category"])["value"].sum().reset_index()
+                 .assign(kind="reserve").rename(columns={"adj_category": "item"})
+                 .assign(label=lambda d: d["item"].map(lambda i: DISPLAY[("Internal transfers", i)][0])))
     det = pd.concat(parts, ignore_index=True)
     det = det[det["value"].round(0) != 0]
-    det["group"] = det["label"].where(det["kind"] != "service", "")
+    det["group"] = det["label"].where(det["kind"].isin(["expense", "revenue"]), "")
     det = caveats.attach(det, item_col="item", group_col="group", program_col="program_canonical")
     # Only caveats that name a program travel to its detail. One that names a statement line but no
     # program is about some rows of that line, which may be in any program; the notes section has it.
@@ -231,10 +277,12 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
                 + [{"label": "Expenses", "value": "adj_type = expense, by upstream's group column, excluding Internal charges (same total as the program table)."},
                    {"label": "Revenues", "value": "adj_type = revenue, by upstream's group column: the program's own revenues. Property tax and other general revenue are not assigned to programs."},
                    {"label": "Services", "value": "The same expenses by the City's service column, as named in each year; names are not matched across years."},
-                   {"label": "Left out", "value": "Internal transfers (adj_type = transfer), such as reserve draws booked in a program."}],
+                   {"label": "Reserves", "value": "adj_category 'Contributions from reserves' and 'Contributions to reserves' booked in the program, both shown positive (kind = reserve)."},
+                   {"label": "Left out", "value": "Other internal transfers (adj_type = transfer), such as debt principal and money to capital."}],
     }
     walk = _walk(repo, years, st, manifest)
     growth = _growth(nrows, set(by_prog.index), years, st, cpi, base, manifest)
+    reserves = _reserves(nrows, st, base, manifest)
 
     page_years = set(years)
     notes = []
@@ -253,6 +301,6 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
 
     d = out / "page"
     d.mkdir(parents=True, exist_ok=True)
-    for name, doc in (("statement", statement_doc()), ("programs", programs), ("program_detail", detail), ("walk", walk), ("growth", growth), ("notes", notes_doc)):
+    for name, doc in (("statement", statement_doc()), ("programs", programs), ("program_detail", detail), ("walk", walk), ("growth", growth), ("reserves", reserves), ("notes", notes_doc)):
         (d / f"{name}.json").write_text(json.dumps(doc, indent=1, allow_nan=False), encoding="utf-8")
     return d

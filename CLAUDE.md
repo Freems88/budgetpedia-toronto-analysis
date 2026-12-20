@@ -61,6 +61,11 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
   ties in every year 2020 to 2026 (2021 includes the two Parking Authority lines). "As a flow" switches to a sankey:
   sources (surplus, reserve draws, Parking Authority lines) pool in one middle node, then split into the uses. Keep the
   pool: the data doesn't say which source paid for which use. Nodes get room for their labels; flows stay to scale.
+- "Who draws from reserves" (under the surplus waterfall, follows its year picker): the year's draws by program,
+  top 8 plus the rest, from `data/reserves.json`. Programs are named as that year's file names them (no matching
+  across years), and the build fails if the parts don't tie to the statement. Upstream's rows don't name the reserve
+  fund, only about 10 generic account labels; fund names exist only in the City's PDFs, so a by-fund view would mean
+  doing our own matching. Don't build one. The program detail also has a Reserves table (drawn / put in).
 - Program table has a trend column (every year, own scale from zero). It replaced the separate grid of program
   charts, which listed the same programs again.
 - Program table: columns sort (names A to Z first, numbers largest first). Selecting a program opens a detail row

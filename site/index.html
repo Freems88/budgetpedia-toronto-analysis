@@ -227,7 +227,7 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 
   <section id="surplus">
     <h2>Where the surplus goes</h2>
-    <p class="bp-lede bp-finding" data-draw="find-reserves" data-source="statement"></p>
+    <p class="bp-lede bp-finding" data-draw="find-reserves" data-source="statement reserves"></p>
     <p class="bp-muted">The operating surplus isn't money left over. Council directs it to reserves and capital projects, and to repaying debt, net of what it draws back from reserves. Start from the surplus and follow each step: nothing is left at the end.</p>
     <div class="bp-sur-pick">
       <div class="bp-controls" role="group" aria-label="Year" data-draw="sur-years" data-source="statement"></div>
@@ -235,6 +235,8 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
     </div>
     <div class="bp-card bp-wf-card bp-wf" data-draw="sur-wf" data-source="statement" id="surplus-waterfall" data-embeddable></div>
     <div class="bp-card bp-wf-card" data-draw="sur-flow" data-source="statement" id="surplus-flow" data-embeddable hidden></div>
+    <h3 class="bp-subhead">Who draws from reserves</h3>
+    <div class="bp-card bp-mix-card" data-draw="sur-who" data-source="reserves" id="reserve-draws" data-embeddable></div>
     <h3 class="bp-subhead">Each use over time</h3>
     <div class="bp-grid" data-draw="grid-transfers" data-source="statement line_change" id="surplus-grid" data-embeddable></div>
   </section>
@@ -359,7 +361,7 @@ document.querySelectorAll('#measure button').forEach((btn) => {
     window.bp.measure = btn.getAttribute('data-measure');
     document.querySelectorAll('#measure button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
     ['tile-rev', 'tile-exp', 'tile-sur', 'tile-rev-change', 'tile-exp-change', 'tile-sur-change',
-     'tile-rev-spark', 'tile-exp-spark', 'tile-sur-spark', 'rev-mix', 'sur-wf', 'sur-flow',
+     'tile-rev-spark', 'tile-exp-spark', 'tile-sur-spark', 'rev-mix', 'sur-wf', 'sur-flow', 'sur-who',
      'grid-revenues', 'grid-expenses', 'grid-transfers', 'programs-table', 'growth-sentence', 'growth-chart'].forEach((n) => dash.draw(n));
   });
 });
@@ -689,9 +691,11 @@ function progDetail(cell, program, m, ys) {
   section(cell, 'What it spends on', exp, true, 'Total expenses');
   if (rev.length) section(cell, 'Its own revenues', rev, false, 'Total own revenues');
   else { const h = document.createElement('h4'); h.textContent = 'Its own revenues'; const n = document.createElement('p'); n.className = 'bp-muted'; n.textContent = 'None budgeted in these years.'; cell.append(h, n); }
+  const res = lines('reserve').sort((a, b) => (a.label < b.label ? -1 : 1));
+  if (res.length) section(cell, 'Reserves', res, false, null);
   section(cell, 'By service', svc, true, null);
   const n = document.createElement('p'); n.className = 'bp-muted';
-  n.textContent = 'Groups are Budgetpedia\u2019s. Services are named as the City lists them each year; a renamed service shows as two lines, each with years left blank. Charges between divisions and transfers to or from reserves are left out. Notes that cover a whole statement line are listed under What isn\u2019t settled yet.';
+  n.textContent = 'Groups are Budgetpedia\u2019s. Services are named as the City lists them each year; a renamed service shows as two lines, each with years left blank. Reserves are money the program puts into or draws from the City\u2019s reserves; they aren\u2019t in its expenses or revenues. Charges between divisions are left out. Notes that cover a whole statement line are listed under What isn\u2019t settled yet.';
   cell.append(n);
 
   function section(parent, title, ls, withShare, totalLabel) {
@@ -1230,7 +1234,7 @@ dash.draw('rev-mix', (el) => {
     years().forEach((y) => {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = y;
       b.setAttribute('aria-pressed', String(y === year()));
-      b.addEventListener('click', () => { window.bp.surYear = y; ['sur-years', 'sur-wf', 'sur-flow'].forEach((n) => dash.draw(n)); el.querySelector('[aria-pressed="true"]')?.focus(); });
+      b.addEventListener('click', () => { window.bp.surYear = y; ['sur-years', 'sur-wf', 'sur-flow', 'sur-who'].forEach((n) => dash.draw(n)); el.querySelector('[aria-pressed="true"]')?.focus(); });
       el.append(b);
     });
   });
@@ -1380,6 +1384,57 @@ dash.draw('rev-mix', (el) => {
       (Math.abs(left) > 0.005 * Math.abs(sur[m]) ? ' The steps don\u2019t add up to the surplus this year; the difference is shown as left over.' : '');
     el.append(n);
   });
+
+  // Who draws from reserves in the chosen year: programs as that year's file names them, largest first.
+  // The rows don't say which reserve fund the money comes from, so this is by program only.
+  const TOP = 8;
+  dash.draw('sur-who', (el) => {
+    const d = dash.data('reserves'); el.replaceChildren();
+    if (d.status === 'error') { el.textContent = 'This chart couldn\u2019t load its data.'; return; }
+    if (d.status !== 'ok') return;
+    const m = window.bp.measure, y = year(), fmt = (v) => window.bp.fmt(v, m);
+    const all = d.data.filter((r) => r.year === y && r.direction === 'from').sort((a, b) => b[m] - a[m]);
+    if (!all.length) { el.textContent = 'No reserve draws are budgeted in ' + y + '.'; return; }
+    const T = d3.sum(all, (r) => r[m]);
+    const rest = all.slice(TOP);
+    const bars = all.slice(0, TOP).map((r) => ({ label: r.program, v: r[m] }));
+    if (rest.length) bars.push({ label: 'All other programs (' + rest.length + ')', v: d3.sum(rest, (r) => r[m]), other: true });
+    const est = all[0].estimated_real && m !== 'nominal' ? ' est.' : '';
+    const BW = 200, x = d3.scaleLinear().domain([0, d3.max(bars, (b) => b.v)]).range([0, BW]);
+    const tip = sparkTip();
+    const row = (b, total) => {
+      const r = document.createElement('div'); r.className = 'bp-mix' + (total ? ' bp-wtotal' : '');
+      const a = document.createElement('span'); a.textContent = b.label;
+      const bw = document.createElement('span');
+      if (!total) {
+        const svg = d3.select(bw).append('svg').attr('viewBox', '0 0 ' + BW + ' 14').attr('preserveAspectRatio', 'none')
+          .attr('width', '100%').attr('height', 14).attr('aria-hidden', 'true');
+        svg.append('rect').attr('x', 0).attr('y', 2).attr('height', 10).attr('rx', 2).attr('width', Math.max(1.5, x(b.v)))
+          .style('fill', b.other ? 'var(--color-fg-muted)' : dash.colors[0]);
+      }
+      const c = document.createElement('span'); c.className = 'bp-wamt'; c.textContent = fmt(b.v) + est;
+      const sh = document.createElement('span'); sh.className = 'bp-share'; sh.textContent = total ? '' : d3.format('.0%')(b.v / T);
+      r.append(a, bw, c, sh);
+      r.setAttribute('aria-label', b.label + ': ' + fmt(b.v) + (total ? '' : ', ' + sh.textContent + ' of all draws'));
+      if (!total) {
+        r.addEventListener('pointermove', (ev) => {
+          tip.replaceChildren(); const t = document.createElement('b'); t.textContent = b.label;
+          tip.append(t, document.createElement('br'), fmt(b.v) + ', ' + d3.format('.1%')(b.v / T) + ' of ' + fmt(T) + ' drawn in ' + y);
+          tip.hidden = false;
+          tip.style.left = Math.min(ev.clientX + 12, innerWidth - tip.offsetWidth - 8) + 'px';
+          tip.style.top = (ev.clientY - tip.offsetHeight - 10) + 'px';
+        });
+        r.addEventListener('pointerleave', () => { tip.hidden = true; });
+      }
+      el.append(r);
+    };
+    bars.forEach((b) => row(b, false));
+    row({ label: 'Drawn from reserves, ' + y, v: T }, true);
+    const n = document.createElement('p'); n.className = 'bp-muted'; n.style.margin = 'var(--cds-gap-sm) 0 0';
+    n.textContent = (m === 'nominal' ? 'As budgeted.' : m === 'real' ? 'After inflation.' : 'Per resident, after inflation.') +
+      ' Programs are named as the City lists them that year. The budget rows say which program draws, not which reserve or reserve fund the money comes from.';
+    el.append(n);
+  });
 })();
 </script>
 <script>
@@ -1430,11 +1485,20 @@ dash.draw('rev-mix', (el) => {
       h += ' In ' + (out.length === 1 ? last.year : out.map((r) => r.year).join(', ')) + ' the City plans to take out more than it puts in' +
         (out.length === 1 ? ', by ' + fmt(-last[m], m) : '') + ', the ' + (out.length === 1 ? 'only year' : 'only years') + ' from ' + net[0].year + ' to ' + net.at(-1).year + ' when it does.';
     }
-    const c = ids(into.filter((r) => (r.caveats || '').length));
-    if (c.length) {
-      const yrs = into.filter((r) => r.caveats).map((r) => r.year);
-      h += ' Up to ' + d3.max(yrs) + ', Toronto Water\u2019s and Solid Waste\u2019s surplus is counted as put into reserves; after that it is counted as paid to capital, so compare “Put into reserves” across those years with care (' + note(c) + ').';
+    const rv = dash.data('reserves');
+    if (rv.status === 'ok') {
+      const top = rv.data.filter((r) => r.year === l.year && r.direction === 'from').sort((a, b) => b[m] - a[m]).slice(0, 3);
+      if (top.length === 3) h += ' Three programs make up ' + d3.format('.0%')(d3.sum(top, (r) => r[m]) / l[m]) + ' of the ' + l.year + ' draws: ' +
+        top.map((r) => r.program + ' (' + fmt(r[m], m) + ')').join(', ').replace(/, ([^,]*)$/, ' and $1') + '.';
     }
+    // K13: from 2024 capital from current is booked as put into reserves. Any other note on the line is the
+    // Water and Solid Waste one (2019 to 2021).
+    const CFC = 'K13';
+    const has = (r, k) => (r.caveats || '').split(';').includes(k);
+    const ws = into.filter((r) => r.caveats && !has(r, CFC)), cfc = into.filter((r) => has(r, CFC));
+    if (ws.length) h += ' Up to ' + d3.max(ws, (r) => r.year) + ', Toronto Water\u2019s and Solid Waste\u2019s surplus is counted as put into reserves; after that it is counted as paid to capital (' + note(ids(ws)) + ').';
+    if (cfc.length) h += ' From ' + d3.min(cfc, (r) => r.year) + ', most of the money the City sends to capital projects is booked as put into reserves too (' + note([CFC]) + ').';
+    if (ws.length || cfc.length) h += ' So compare \u201cPut into reserves\u201d across those years with care.';
     set(el, h + ' Amounts as budgeted.');
   });
 
