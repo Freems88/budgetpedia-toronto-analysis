@@ -1,0 +1,418 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="freeform">
+<style>
+.bp { font-family: var(--font-anthropic-sans); color: var(--color-fg); max-width: 72rem; }
+.bp h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0 0 var(--cds-gap-sm); line-height: 1.2; }
+.bp h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-xs); }
+.bp h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: var(--cds-gap-md) 0 var(--cds-gap-xs); }
+.bp-kicker { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin: 0 0 var(--cds-gap-xs); text-transform: uppercase; letter-spacing: .04em; }
+.bp-lede { font-size: var(--cds-font-size-body); max-width: 44rem; line-height: 1.55; margin: 0 0 var(--cds-gap-sm); }
+.bp-muted { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); max-width: 44rem; line-height: 1.5; margin: 0 0 var(--cds-gap-md); }
+.bp section { margin-top: var(--cds-gap-xl); }
+.bp-controls { display: flex; flex-wrap: wrap; gap: var(--cds-gap-xs); margin: var(--cds-gap-md) 0; }
+.bp-controls button { font: inherit; font-size: var(--cds-font-size-caption); padding: var(--cds-pad-xs) var(--cds-pad-md); border: 1px solid var(--color-border-line); background: var(--color-panel); color: var(--color-fg); border-radius: 999px; cursor: pointer; }
+.bp-controls button[aria-pressed="true"] { background: var(--color-fg); color: var(--color-bg); border-color: var(--color-fg); }
+.bp-controls button:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
+.bp-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: var(--cds-gap-md); }
+.bp-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); position: relative; min-width: 0; }
+.bp-tile-label { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0; }
+.bp-tile-value { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: var(--cds-gap-xs) 0; font-variant-numeric: tabular-nums; }
+.bp-tile-change { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0; }
+.bp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: var(--cds-gap-md); min-height: 10rem; }
+.bp-sm-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--cds-gap-sm); }
+.bp-sm-title { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: 0; }
+.bp-sm-notes { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); white-space: nowrap; }
+.bp-sm-notes a { color: inherit; }
+.bp-sm-value { font-family: var(--font-anthropic-serif); font-size: var(--cds-font-size-heading); margin: var(--cds-gap-xs) 0 0; font-variant-numeric: tabular-nums; }
+.bp-sm-change { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0 0 var(--cds-gap-xs); }
+.bp svg text { font-size: 11px; fill: var(--cds-text-secondary); font-family: var(--font-anthropic-sans); }
+.bp-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); font-size: var(--cds-font-size-caption); white-space: nowrap; z-index: 2; font-variant-numeric: tabular-nums; }
+.bp-tip b { font-weight: var(--cds-font-weight-medium); }
+.bp-table-wrap { overflow: auto; max-height: 34rem; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); }
+.bp table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+.bp th, .bp td { padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); text-align: right; }
+.bp th:first-child, .bp td:first-child { text-align: left; }
+.bp thead th { position: sticky; top: 0; background: var(--color-panel); font-weight: var(--cds-font-weight-medium); }
+.bp-bar { display: inline-block; height: 8px; border-radius: 0 4px 4px 0; vertical-align: middle; margin-left: var(--cds-gap-xs); }
+.bp-bar-over { border-radius: 0; }
+.bp-over { margin-left: 2px; color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); }
+.bp td:nth-child(5) { white-space: nowrap; min-width: 9rem; }
+.bp-notes { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--cds-gap-sm); }
+.bp-notes li { border-left: 3px solid var(--color-border-line); padding-left: var(--cds-pad-sm); max-width: 48rem; line-height: 1.5; }
+.bp-notes .bp-pending { border-left-color: var(--color-warn); }
+.bp-notes .bp-id { font-weight: var(--cds-font-weight-medium); margin-right: var(--cds-gap-xs); }
+.bp-notes .bp-scope { display: block; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+.bp details { margin-top: var(--cds-gap-xl); border-top: 1px solid var(--color-border-line); padding-top: var(--cds-pad-md); }
+.bp details summary { cursor: pointer; font-weight: var(--cds-font-weight-medium); }
+.bp details p, .bp details li { max-width: 48rem; line-height: 1.55; }
+.bp a { color: var(--color-fg); }
+</style>
+
+<div class="bp">
+  <header id="top">
+    <p class="bp-kicker">An independent analysis built on Budgetpedia Toronto's restated budgets</p>
+    <h1>Toronto's operating budget, restated</h1>
+    <p class="bp-lede" id="takeaway">In <span data-draw="last-year">—</span>, the City of Toronto budgeted <b data-draw="t-rev" data-source="statement" data-field="nominal">—</b> of revenue from outside the City and <b data-draw="t-exp" data-source="statement" data-field="nominal">—</b> of expenses. That leaves an operating surplus of <b data-draw="t-sur" data-source="statement" data-field="nominal">—</b>, which Council puts into reserves and capital and uses to repay debt.</p>
+    <p class="bp-muted">These are approved budgets, not what was actually spent. The figures are Budgetpedia's restatement of the City's detailed budgets as an ordinary income statement: money moved between City accounts, such as reserve draws, is a transfer rather than revenue. Some of it is estimated, and it has been checked by AI reviewers, not yet by an independent person. Notes such as <a href="#notes">H04</a> point to what isn't settled.</p>
+  </header>
+
+  <div class="bp-controls" role="group" aria-label="Show amounts as" id="measure">
+    <button type="button" data-measure="nominal" aria-pressed="true">Dollars as budgeted</button>
+    <button type="button" data-measure="real" aria-pressed="false">After inflation (2025 dollars)</button>
+    <button type="button" data-measure="real_per_resident" aria-pressed="false">Per resident, after inflation</button>
+  </div>
+
+  <div class="bp-tiles" id="headline">
+    <div class="bp-card" id="tile-revenues" data-embeddable>
+      <p class="bp-tile-label">Revenues, <span data-draw="last-year">—</span></p>
+      <p class="bp-tile-value" data-draw="tile-rev" data-source="statement">—</p>
+      <p class="bp-tile-change" data-draw="tile-rev-change" data-source="line_change">—</p>
+    </div>
+    <div class="bp-card" id="tile-expenses" data-embeddable>
+      <p class="bp-tile-label">Expenses, <span data-draw="last-year">—</span></p>
+      <p class="bp-tile-value" data-draw="tile-exp" data-source="statement">—</p>
+      <p class="bp-tile-change" data-draw="tile-exp-change" data-source="line_change">—</p>
+    </div>
+    <div class="bp-card" id="tile-surplus" data-embeddable>
+      <p class="bp-tile-label">Operating surplus, <span data-draw="last-year">—</span></p>
+      <p class="bp-tile-value" data-draw="tile-sur" data-source="statement">—</p>
+      <p class="bp-tile-change" data-draw="tile-sur-change" data-source="line_change">—</p>
+    </div>
+  </div>
+
+  <section id="revenues">
+    <h2>Where the money comes from</h2>
+    <p class="bp-muted">Revenue from outside the City, by source. Each chart has its own scale, starting at zero, so compare shapes across charts and sizes within one.</p>
+    <div class="bp-grid" data-draw="grid-revenues" data-source="statement line_change" id="revenues-grid" data-embeddable></div>
+  </section>
+
+  <section id="expenses">
+    <h2>What it pays for</h2>
+    <p class="bp-muted">Expenses by kind. Charges between City divisions cancel out to about zero and aren't drawn (note H04). Offsets are recoveries and discounts that lower expenses.</p>
+    <div class="bp-grid" data-draw="grid-expenses" data-source="statement line_change" id="expenses-grid" data-embeddable></div>
+  </section>
+
+  <section id="surplus">
+    <h2>Where the surplus goes</h2>
+    <p class="bp-muted">The operating surplus isn't money left over. Council directs it to reserves and capital projects, and to repaying debt, net of what it draws back from reserves.</p>
+    <div class="bp-grid" data-draw="grid-transfers" data-source="statement line_change" id="surplus-grid" data-embeddable></div>
+  </section>
+
+  <section id="programs">
+    <h2>Expenses by program</h2>
+    <p class="bp-muted">Only programs whose name is the same in every year are shown, <span data-draw="prog-count">—</span> in all. Renamed and reorganized programs are left out until the matches between years are reviewed (note H03). Expenses here leave out charges between divisions.</p>
+    <div class="bp-table-wrap" id="programs-table-wrap" data-embeddable>
+      <table data-draw="programs-table" data-source="programs" data-row-key="program" aria-label="Expenses by program"></table>
+    </div>
+  </section>
+
+  <section id="notes">
+    <h2>What isn't settled yet</h2>
+    <p class="bp-muted">Budgetpedia's maintainer is still deciding these. The figures above show the current treatment, with the note beside each affected line.</p>
+    <ul class="bp-notes" data-draw="notes-pending" data-source="notes"></ul>
+    <h3>Left out for now</h3>
+    <ul class="bp-notes" data-draw="notes-held" data-source="notes"></ul>
+    <h3>Known limits</h3>
+    <ul class="bp-notes" data-draw="notes-caveats" data-source="notes"></ul>
+  </section>
+
+  <details id="about">
+    <summary>How this was made, and credits</summary>
+    <p>The restated budgets come from <a href="https://github.com/HenrikBechmann/budgetpedia-toronto">Budgetpedia Toronto</a> (<a href="https://budgetpedia.ca/">budgetpedia.ca</a>), which explains every change it makes to the City's figures. This page only reads its output files, checks that each statement line equals the sum of its rows, and adds inflation and population adjustments. Only years with a published Budgetpedia spreadsheet are shown.</p>
+    <ul>
+      <li>"After inflation" uses the Toronto consumer price index, in 2025 dollars. "Per resident" uses the City's population. Statistics Canada hasn't published 2026 yet, so 2026 uses the 2025 values and is marked "est."</li>
+      <li>Program names are matched across years only where they are identical.</li>
+    </ul>
+    <p>Restated budgets: Budgetpedia (Henrik Bechmann), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. This page rearranges and adjusts them as described above. Contains information licensed under the <a href="https://open.toronto.ca/open-data-licence/">Open Government Licence – Toronto</a>. Price index and population adapted from Statistics Canada tables 18-10-0005-01 and 17-10-0155-01, under the Statistics Canada Open Licence; this does not constitute an endorsement by Statistics Canada. Neither the City of Toronto nor Budgetpedia has reviewed or endorsed this page.</p>
+  </details>
+</div>
+
+<script>
+window.bp = window.bp || { measure: 'nominal' };
+
+window.bp.fmt = function (v, measure) {
+  if (v == null || isNaN(v)) return '—';
+  const a = Math.abs(v), s = v < 0 ? '−' : '';
+  if (measure === 'real_per_resident') return s + '$' + d3.format(',.0f')(a);
+  if (a >= 1e9) return s + '$' + d3.format(',.2f')(a / 1e9) + 'B';
+  if (a >= 1e6) return s + '$' + d3.format(',.1f')(a / 1e6) + 'M';
+  return s + '$' + d3.format(',.0f')(a);
+};
+window.bp.pct = function (v) {
+  if (v == null || isNaN(v)) return '';
+  return (v > 0 ? '+' : v < 0 ? '−' : '') + d3.format(',.1f')(Math.abs(v)) + '%';
+};
+window.bp.enc = (s) => String(s).replace(/%/g, '%25').replace(/&/g, '%26').replace(/=/g, '%3D');
+window.bp.measureLabel = {
+  nominal: 'as budgeted', real: 'after inflation', real_per_resident: 'per resident, after inflation',
+};
+window.bp.changeField = {
+  nominal: 'nominal_change_pct', real: 'real_change_pct', real_per_resident: 'per_resident_change_pct',
+};
+
+// Change from the first to the last year each line appears, in each measure.
+dash.calc('line_change', {
+  inputs: ['statement'],
+  title: 'Change from first to last year, by statement line',
+  description: 'Percent change in each line between the first and last year it appears, as budgeted, after inflation and per resident after inflation.',
+  fn: (statement) => {
+    const by = new Map();
+    for (const r of statement) {
+      if (!by.has(r.line_id)) by.set(r.line_id, []);
+      by.get(r.line_id).push(r);
+    }
+    const ch = (a, b) => (a && a !== 0 && b != null) ? (b / a - 1) * 100 : null;
+    const out = [];
+    for (const [line_id, rs] of by) {
+      rs.sort((a, b) => a.year - b.year);
+      const f = rs[0], l = rs[rs.length - 1];
+      const tiny = Math.abs(f.nominal) < 10e6;  // a % of a near-zero base means nothing
+      out.push({
+        line_id, first_year: f.year, last_year: l.year,
+        nominal_change_pct: tiny ? null : ch(f.nominal, l.nominal),
+        real_change_pct: tiny ? null : ch(f.real, l.real),
+        per_resident_change_pct: tiny ? null : ch(f.real_per_resident, l.real_per_resident),
+      });
+    }
+    return out;
+  },
+});
+
+dash.calc('program_change', {
+  inputs: ['programs'],
+  title: 'Change in program expenses, 2021 to 2026',
+  description: 'Change in each program\u2019s expenses from 2021 to 2026, in dollars and in percent, as budgeted and after inflation.',
+  fn: (programs) => programs.map((p) => ({
+    program: p.program,
+    nominal_change: p.nominal_2026 - p.nominal_2021,
+    real_change: p.real_2026 - p.real_2021,
+    nominal_change_pct: p.nominal_2021 ? (p.nominal_2026 / p.nominal_2021 - 1) * 100 : null,
+    real_change_pct: p.real_2021 ? (p.real_2026 / p.real_2021 - 1) * 100 : null,
+  })),
+});
+
+document.querySelectorAll('#measure button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    window.bp.measure = btn.getAttribute('data-measure');
+    document.querySelectorAll('#measure button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+    ['tile-rev', 'tile-exp', 'tile-sur', 'tile-rev-change', 'tile-exp-change', 'tile-sur-change',
+     'grid-revenues', 'grid-expenses', 'grid-transfers', 'programs-table'].forEach((n) => dash.draw(n));
+  });
+});
+</script>
+
+<script>
+// Sentence, tiles and year labels.
+(function () {
+  const S = () => dash.data('statement');
+  const lastYear = () => { const s = S(); return s.status === 'ok' && s.data.length ? d3.max(s.data, (r) => r.year) : null; };
+  const firstYear = () => { const s = S(); return s.status === 'ok' && s.data.length ? d3.min(s.data, (r) => r.year) : null; };
+  const LINES = { rev: 'Operating|Revenues|', exp: 'Operating|Expenses|', sur: 'Operating|Operating surplus|' };
+  window.bp.lastYear = lastYear; window.bp.firstYear = firstYear;
+
+  dash.draw('last-year', (el) => { const y = lastYear(); el.textContent = y ?? '—'; el.classList.remove('dash-skeleton'); });
+
+  for (const [k, id] of Object.entries(LINES)) {
+    dash.draw('t-' + k, (el) => {
+      const s = S(), y = lastYear();
+      const r = s.status === 'ok' ? s.data.find((d) => d.line_id === id && d.year === y) : null;
+      el.textContent = r ? window.bp.fmt(r.nominal, 'nominal') : '—';
+      el.setAttribute('data-where', 'line_id=' + window.bp.enc(id) + '&year=' + y);
+    });
+    dash.draw('tile-' + k, (el) => {
+      const s = S(), y = lastYear(), m = window.bp.measure;
+      const r = s.status === 'ok' ? s.data.find((d) => d.line_id === id && d.year === y) : null;
+      el.textContent = r ? window.bp.fmt(r[m], m) + (r.estimated_real && m !== 'nominal' ? ' est.' : '') : '—';
+      el.setAttribute('data-field', m);
+      el.setAttribute('data-where', 'line_id=' + window.bp.enc(id) + '&year=' + y);
+    });
+    dash.draw('tile-' + k + '-change', (el) => {
+      const c = dash.data('line_change'), m = window.bp.measure, f = window.bp.changeField[m];
+      const r = c.status === 'ok' ? c.data.find((d) => d.line_id === id) : null;
+      el.textContent = r && r[f] != null
+        ? window.bp.pct(r[f]) + ' since ' + r.first_year + ', ' + window.bp.measureLabel[m]
+        : '—';
+      el.setAttribute('data-field', f);
+      el.setAttribute('data-where', 'line_id=' + window.bp.enc(id));
+    });
+  }
+})();
+</script>
+
+<script>
+// Small multiples: one card per statement line.
+(function () {
+  const PICK = {
+    'grid-revenues': (r) => r.section === 'Operating' && r.item === 'Revenues' && r.level === 'group',
+    'grid-expenses': (r) => r.section === 'Operating' && r.item === 'Expenses' && r.level === 'group' && r.group !== 'Internal charges',
+    'grid-transfers': (r) => ['Contributions to reserves', 'Contributions from reserves', 'To capital', 'Debt principal'].includes(r.item),
+  };
+
+  function card(el, rows, change, years, m) {
+    const c = document.createElement('div');
+    c.className = 'bp-card';
+    const id = rows[0].line_id;
+    const last = rows[rows.length - 1];
+    const notes = [...new Set(rows.flatMap((r) => (r.caveats || '').split(';').filter(Boolean)))];
+
+    const head = document.createElement('div'); head.className = 'bp-sm-head';
+    const t = document.createElement('p'); t.className = 'bp-sm-title'; t.textContent = rows[0].label;
+    head.append(t);
+    if (notes.length) {
+      const n = document.createElement('span'); n.className = 'bp-sm-notes';
+      n.append('Note ');
+      notes.forEach((x, i) => { if (i) n.append(', '); const a = document.createElement('a'); a.href = '#note-' + x; a.textContent = x; n.append(a); });
+      head.append(n);
+    }
+    const v = document.createElement('p'); v.className = 'bp-sm-value';
+    v.textContent = window.bp.fmt(last[m], m) + (last.estimated_real && m !== 'nominal' ? ' est.' : '') +
+      (last.year !== years[years.length - 1] ? ' in ' + last.year : '');
+    v.setAttribute('data-source', 'statement'); v.setAttribute('data-field', m);
+    v.setAttribute('data-where', 'line_id=' + window.bp.enc(id) + '&year=' + last.year);
+    const ch = document.createElement('p'); ch.className = 'bp-sm-change';
+    const f = window.bp.changeField[m];
+    const cr = change.find((d) => d.line_id === id);
+    if (cr && cr[f] != null) {
+      const b = document.createElement('span');
+      b.textContent = window.bp.pct(cr[f]);
+      b.setAttribute('data-source', 'line_change'); b.setAttribute('data-field', f);
+      b.setAttribute('data-where', 'line_id=' + window.bp.enc(id));
+      ch.append(b, ' from ' + cr.first_year + ' to ' + cr.last_year + (rows.length < years.length ? ' (not in every year)' : ''));
+    } else {
+      ch.textContent = rows.length < years.length ? 'Only in ' + rows.map((r) => r.year).join(', ') : '\u00a0';
+    }
+    c.append(head, v, ch);
+    el.append(c);
+
+    // Chart, sized from the card.
+    const W = Math.max(160, c.clientWidth - 2 * parseFloat(getComputedStyle(c).paddingLeft || 16));
+    const H = 96, mt = 8, mb = 18;
+    const x = d3.scalePoint().domain(years).range([10, W - 10]);
+    const ext = d3.extent(rows, (r) => r[m]);
+    const y = d3.scaleLinear().domain([Math.min(0, ext[0]), Math.max(0, ext[1])]).nice(3).range([H - mb, mt]);
+    const svg = d3.select(c).append('svg').attr('width', W).attr('height', H)
+      .attr('role', 'img')
+      .attr('aria-label', rows[0].label + ', ' + window.bp.measureLabel[m] + ': ' +
+        rows.map((r) => r.year + ' ' + window.bp.fmt(r[m], m)).join('; '));
+    svg.append('line').attr('x1', 0).attr('x2', W).attr('y1', y(0)).attr('y2', y(0))
+      .style('stroke', 'var(--cds-chart-axis)');
+    svg.append('path').datum(rows)
+      .attr('d', d3.line().x((r) => x(r.year)).y((r) => y(r[m])))
+      .style('fill', 'none').style('stroke', dash.colors[0]).style('stroke-width', 2);
+    svg.selectAll('circle').data(rows).join('circle')
+      .attr('cx', (r) => x(r.year)).attr('cy', (r) => y(r[m])).attr('r', 4)
+      .style('fill', (r) => (r.estimated_real && m !== 'nominal') ? 'var(--color-panel)' : dash.colors[0])
+      .style('stroke', dash.colors[0]).style('stroke-width', 2);
+    [years[0], years[years.length - 1]].forEach((yr, i) => {
+      svg.append('text').attr('x', x(yr)).attr('y', H - 4).attr('text-anchor', i ? 'end' : 'start').text(yr);
+    });
+
+    // Tooltip: nearest year.
+    const tip = document.createElement('div'); tip.className = 'bp-tip'; tip.hidden = true; c.append(tip);
+    const hl = svg.append('line').attr('y1', mt).attr('y2', H - mb).style('stroke', 'var(--cds-chart-reference)').style('display', 'none');
+    svg.append('rect').attr('width', W).attr('height', H).style('fill', 'transparent')
+      .on('pointermove', (ev) => {
+        const [px] = d3.pointer(ev);
+        const r = rows.reduce((a, b) => Math.abs(x(b.year) - px) < Math.abs(x(a.year) - px) ? b : a);
+        hl.attr('x1', x(r.year)).attr('x2', x(r.year)).style('display', null);
+        tip.replaceChildren();
+        const yb = document.createElement('b'); yb.textContent = r.year + ': ';
+        tip.append(yb, window.bp.fmt(r[m], m) + (r.estimated_real && m !== 'nominal' ? ' (estimate)' : ''));
+        tip.hidden = false;
+        const svgTop = svg.node().offsetTop;
+        const left = Math.min(Math.max(0, svg.node().offsetLeft + x(r.year) - tip.offsetWidth / 2), c.clientWidth - tip.offsetWidth);
+        tip.style.left = left + 'px'; tip.style.top = (svgTop - tip.offsetHeight - 4 + y(r[m])) + 'px';
+      })
+      .on('pointerleave', () => { tip.hidden = true; hl.style('display', 'none'); });
+  }
+
+  for (const [name, pick] of Object.entries(PICK)) {
+    dash.draw(name, (el) => {
+      const s = dash.data('statement'), c = dash.data('line_change');
+      el.replaceChildren();
+      if (s.status === 'error') { el.textContent = 'This chart couldn\u2019t load its data.'; return; }
+      if (s.status !== 'ok') { el.textContent = '—'; return; }
+      el.classList.remove('dash-skeleton');
+      const m = window.bp.measure;
+      const years = [...new Set(s.data.map((r) => r.year))].sort();
+      const groups = d3.groups(s.data.filter(pick), (r) => r.line_id)
+        .map(([, rs]) => rs.sort((a, b) => a.year - b.year))
+        .sort((a, b) => a[0].position - b[0].position);
+      groups.forEach((rs) => card(el, rs, c.status === 'ok' ? c.data : [], years, m));
+    });
+  }
+})();
+</script>
+
+<script>
+// Programs table.
+dash.draw('programs-table', (el) => {
+  const p = dash.data('programs'), c = dash.data('program_change');
+  el.replaceChildren();
+  if (p.status === 'error') { const cap = document.createElement('caption'); cap.textContent = 'This table couldn\u2019t load its data.'; el.append(cap); return; }
+  if (p.status !== 'ok') return;
+  const m = window.bp.measure === 'nominal' ? 'nominal' : 'real';
+  const cf = m + '_change_pct', df = m + '_change';
+  const CAP = 100;  // % bars stop here; bigger changes are marked off the scale
+  const cmap = new Map((c.status === 'ok' ? c.data : []).map((r) => [r.program, r]));
+  const thead = el.createTHead(); const hr = thead.insertRow();
+  const cols = [['program', 'Program', 'programs'], [m + '_2021', '2021', 'programs'], [m + '_2026', '2026', 'programs'], [df, 'Change, $', 'program_change'], [cf, 'Change, %', 'program_change']];
+  cols.forEach(([f, label, src]) => {
+    const th = document.createElement('th'); th.textContent = label; th.setAttribute('data-field', f);
+    if (src !== 'programs') th.setAttribute('data-source', src);
+    hr.append(th);
+  });
+  const tb = el.createTBody();
+  p.data.forEach((r) => {
+    const tr = tb.insertRow();
+    tr.insertCell().textContent = r.program;
+    tr.insertCell().textContent = window.bp.fmt(r[m + '_2021'], 'nominal');
+    tr.insertCell().textContent = window.bp.fmt(r[m + '_2026'], 'nominal');
+    const ch = cmap.get(r.program);
+    const tdd = tr.insertCell();
+    tdd.textContent = ch && ch[df] != null ? (ch[df] > 0 ? '+' : '') + window.bp.fmt(ch[df], 'nominal') : '—';
+    const td = tr.insertCell();
+    const txt = document.createElement('span'); txt.textContent = ch && ch[cf] != null ? window.bp.pct(ch[cf]) : '—';
+    td.append(txt);
+    if (ch && ch[cf] != null) {
+      const over = Math.abs(ch[cf]) > CAP;
+      const bar = document.createElement('span'); bar.className = 'bp-bar' + (over ? ' bp-bar-over' : '');
+      bar.style.width = Math.max(2, 48 * Math.min(Math.abs(ch[cf]), CAP) / CAP) + 'px';
+      bar.style.background = ch[cf] >= 0 ? dash.colors[0] : 'var(--cds-chart-muted)';
+      td.append(bar);
+      if (over) { const o = document.createElement('span'); o.className = 'bp-over'; o.textContent = '›'; o.setAttribute('aria-label', 'past the 100% scale'); td.append(o); }
+    }
+  });
+  const cap = el.createCaption(); cap.className = 'bp-muted';
+  cap.textContent = (m === 'nominal' ? 'Expenses as budgeted.' : 'Expenses after inflation, in 2025 dollars.') +
+    ' Change is 2021 to 2026. Percent bars stop at 100%; a \u203a marks a larger change, usually growth from a small 2021 base, so read it with the dollar change beside it.';
+  cap.style.captionSide = 'bottom'; cap.style.textAlign = 'left';
+});
+
+dash.draw('prog-count', (el) => {
+  const p = dash.data('programs');
+  el.textContent = p.status === 'ok' ? String(p.data.length) : '—';
+});
+
+// Notes.
+(function () {
+  const KIND = { 'notes-pending': 'pending', 'notes-held': 'held back', 'notes-caveats': 'caveat' };
+  for (const [name, kind] of Object.entries(KIND)) {
+    dash.draw(name, (el) => {
+      const n = dash.data('notes');
+      el.replaceChildren();
+      if (n.status === 'error') { const li = document.createElement('li'); li.textContent = 'The notes couldn\u2019t load.'; el.append(li); return; }
+      if (n.status !== 'ok') return;
+      n.data.filter((r) => r.kind === kind).forEach((r) => {
+        const li = document.createElement('li'); li.id = 'note-' + r.id;
+        if (kind === 'pending') li.className = 'bp-pending';
+        const id = document.createElement('span'); id.className = 'bp-id'; id.textContent = r.id;
+        const sc = document.createElement('span'); sc.className = 'bp-scope';
+        sc.textContent = (r.years ? r.years + ' · ' : '') + 'Affects: ' + r.applies_to;
+        li.append(id, r.text, sc);
+        el.append(li);
+      });
+    });
+  }
+})();
+</script>

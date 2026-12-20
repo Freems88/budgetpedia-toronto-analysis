@@ -1,0 +1,127 @@
+"""Data files for the public page: settled years and settled lines only.
+
+- Years: those with a published spreadsheet upstream (readiness level 'published').
+- Statement lines: all of them, each with its caveat ids. Lines touched by a pending
+  decision are shown with a note; whole years held back by one are left out.
+- Programs: only names identical in every page year, until the crosswalk is approved.
+
+Each file is JSON {rows, meta}: meta names the upstream commit and carries this module's
+own text, so a reader can see how every number was made.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pandas as pd
+
+from . import caveats, crosswalk, load, readiness, review
+from .analyses import statement_trends
+
+# How each statement line is shown. Sign: positive = money in the direction the label says.
+DISPLAY = {
+    ("Internal transfers", "Contributions from reserves"): ("Drawn from reserves", -1),
+    ("Internal transfers", "Contributions to reserves"): ("Put into reserves", 1),
+    ("Internal transfers", "To capital"): ("Paid to capital", 1),
+    ("Internal transfers", "Debt principal"): ("Debt principal repaid", 1),
+}
+
+
+def _num(x, nd=0):
+    return None if pd.isna(x) else round(float(x), nd)
+
+
+def _meta(manifest: dict, sources: str) -> list[dict]:
+    return [
+        {"label": "Upstream", "value": "github.com/HenrikBechmann/budgetpedia-toronto"},
+        {"label": "Upstream commit", "value": manifest["upstream_commit"]},
+        {"label": "Built on", "value": manifest["run_on"]},
+        {"label": "Upstream files", "value": sources},
+        {"label": "page.py", "value": Path(__file__).read_text(encoding="utf-8"), "type": "code", "lang": "python"},
+    ]
+
+
+def build(repo: Path, out: Path, manifest: dict) -> Path:
+    years, _ = readiness.eligible_years(repo, "published")
+    st = statement_trends.build(repo, years)
+    base = int(st.attrs["real_base_year"])
+
+    # Statement order: section, then item as upstream orders it, subtotal before its groups.
+    sec_rank = {"Operating": 0, "Internal transfers": 1, "Balance": 2}
+    item_rank = st.groupby("item")["order"].min().to_dict()
+    item_rank.update({"Revenues": -3, "Expenses": -2, "Operating surplus": -1})
+    keys = ["section", "item", "group"]
+    rank = (st.assign(k=list(zip(st["section"].map(sec_rank), st["item"].map(item_rank),
+                                 st["level"] == "group", st["order"])))
+            .groupby(keys)["k"].min().sort_values())
+    pos = {k: i + 1 for i, k in enumerate(rank.index)}
+
+    rows = []
+    for r in st.itertuples():
+        label, sign = DISPLAY.get((r.section, r.item), (r.group or r.item, 1))
+        est = r.cpi_basis.startswith("ESTIMATE") or r.population_basis.startswith("ESTIMATE")
+        rows.append({
+            "line_id": f"{r.section}|{r.item}|{r.group}",
+            "position": pos[(r.section, r.item, r.group)],
+            "section": r.section, "item": r.item, "group": r.group, "label": label,
+            "level": r.level, "year": int(r.year),
+            "nominal": _num(r.value * sign), "real": _num(r.real * sign),
+            "real_per_resident": _num(r.real_per_capita * sign, 2),
+            "rows": int(r.rows), "estimated_real": bool(est), "caveats": r.caveats,
+        })
+    def statement_doc():
+        return {
+        "rows": sorted(rows, key=lambda d: (d["position"], d["year"])),
+        "meta": _meta(manifest, "output/{year}.statement.csv; data/summaries/toronto.price-index.csv; "
+                                "data/summaries/toronto.population.csv")
+                + [{"label": "Constant dollars", "value": f"{base} dollars, Toronto CPI (Statistics Canada 18-10-0005-01)"},
+                   {"label": "Sign", "value": "Revenues and the operating surplus are positive; reserve draws are shown as positive 'Drawn from reserves'."}],
+    }
+
+    nrows = crosswalk.apply(load.rows(repo, years))  # approved mappings only
+    exp = nrows[(nrows["adj_type"] == "expense") & (nrows["group"] != "Internal charges")]
+    by_prog = exp.groupby(["program_canonical", "year"])["value"].sum().unstack().dropna()
+    cpi = load.price_index(repo).set_index("year")["cpi"]
+    first, last = years[0], years[-1]
+    prog_rows = []
+    for p, v in by_prog.iterrows():
+        row = {"program": p}
+        for y in years:
+            row[f"nominal_{y}"] = _num(v[y])
+            c = cpi.get(y, cpi.iloc[-1])
+            row[f"real_{y}"] = _num(v[y] * cpi[base] / c)
+        prog_rows.append(row)
+    prog_rows.sort(key=lambda d: -d[f"nominal_{last}"])
+    programs = {
+        "rows": prog_rows,
+        "meta": _meta(manifest, "output/{year}.normalized-budget.csv")
+                + [{"label": "Measure", "value": "Expenses (adj_type = expense), excluding the Internal charges group, by program."},
+                   {"label": "Programs", "value": f"{len(prog_rows)} of {nrows['program_canonical'].nunique()} program names: "
+                                                  f"only names identical in every year {first} to {last}. Renamed programs wait for review."}],
+    }
+
+    # A caveat that a pending decision covers is shown once, as the pending item.
+    cav = caveats.table()
+    swap = {r.caveat_id: r.pending for r in cav.itertuples() if r.pending}
+    for r in rows:
+        r["caveats"] = ";".join(dict.fromkeys(swap.get(c, c) for c in r["caveats"].split(";") if c))
+    page_years = set(years)
+    notes = []
+    for c in cav.itertuples():
+        if c.pending or (c.years and not page_years & caveats._years(c.years)):
+            continue
+        notes.append({"id": c.caveat_id, "kind": "caveat", "years": c.years,
+                      "applies_to": " / ".join(filter(None, [c.match_item, c.match_group, c.match_program])) or "everything",
+                      "text": c.caveat, "source": c.source})
+    for p in review.pending().itertuples():
+        if not p.public_text:
+            continue  # bookkeeping only; not shown on the public page
+        notes.append({"id": p.id, "kind": "held back" if p.page_treatment == "excluded" else "pending",
+                      "years": p.years, "applies_to": p.blocks, "text": p.public_text, "source": p.source})
+    notes_doc = {"rows": notes, "meta": _meta(manifest, "notes/known-data-problems.md; sessions/agenda.md")}
+
+    d = out / "page"
+    d.mkdir(parents=True, exist_ok=True)
+    for name, doc in (("statement", statement_doc()), ("programs", programs), ("notes", notes_doc)):
+        (d / f"{name}.json").write_text(json.dumps(doc, indent=1, allow_nan=False), encoding="utf-8")
+    return d

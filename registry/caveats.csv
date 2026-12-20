@@ -1,0 +1,13 @@
+caveat_id,years,match_item,match_group,match_program,caveat,source,pending
+K01,,,,,"Approved budgets, not actual spending.",upstream CLAUDE.md (Rules),
+K02,,,,,Reviewed by separate AI sessions only; no independent person has reviewed the restatements.,upstream README.md (Status),
+K03,2020,,,,2020 review follow-ups are still being applied (cbrief-027). Figures may change.,upstream sessions/agenda.md 2026-12-20,
+K04,2022-2026,Expenses,Internal charges,,Payments between programs labelled 'from current'/'to current' are still counted as revenue and expense here; 2021 already treats them as internal charges. The all-years update will move them. The operating surplus doesn't change; this line moves by up to about $1.5M.,upstream sessions/agenda.md and notes/known-data-problems.md,H04
+K05,2021-2023,Revenues,Expected COVID-19 support,,"Expected support, not money received. 2023: $932.8M expected, $109.9M received.",upstream notes/known-data-problems.md,
+K06,2019-2026,Revenues;Expenses,,Exhibition Place,"Two Exhibition Place revenue rows equal expense rows exactly. If the money is internal, revenue and expense are each overstated by up to $4.8M; the surplus is unaffected.",upstream notes/known-data-problems.md,H05
+K07,2022-2026,Revenues,All other revenue,,"Includes an unexplained Non-Program 'Fees, Service Charges' row ($20.4M to $31.6M a year).",upstream notes/known-data-problems.md,
+K08,2022,Expenses,Outsourcing,,"Includes $95.1M of unexplained 'Other Services' in Non-Program Expenditures (row 5167), kept in Outsourcing by decision.",upstream notes/known-data-problems.md,
+K09,2024,Revenues,Federal support,,Includes -$250.3M of 'Other Recoveries' counted as federal shelter money by inference (rule C21).,upstream notes/known-data-problems.md,
+K10,2025-2026,Expenses,Offsets;Direct service costs,,TO VERIFY: the City moved capital recoveries from revenue (2025) to negative expenses (2026). Confirm the restatements treat both years alike before reading a change on these lines.,upstream notes/known-data-problems.md (Categories change),H06
+K11,2021,Parking Authority earlier earnings,,,2021 has a 'Parking Authority earlier earnings' transfer line that no other year has.,upstream output/2021.statement.csv,
+K12,2021,Contributions to reserves;To capital,,,2021 counts Toronto Water's and Solid Waste's surplus ($963.6M) as contributions to reserves; 2022 to 2026 count it as To capital.,upstream mappings/2026.journal-entries.csv; notes/known-data-problems.md,H08
