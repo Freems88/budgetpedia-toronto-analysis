@@ -78,6 +78,12 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 .bp-bar-over { border-radius: 0; }
 .bp-over { margin-left: 2px; color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); }
 .bp td:nth-child(5) { white-space: nowrap; min-width: 9rem; }
+.bp tbody tr[tabindex] { cursor: default; }
+.bp tbody tr[tabindex]:hover, .bp tbody tr[tabindex]:focus-visible { background: var(--color-border-line); outline: none; }
+.bp-prog-tip { position: fixed; padding: var(--cds-pad-sm); white-space: normal; }
+.bp-prog-tip p { margin: 0 0 var(--cds-gap-xs); font-weight: var(--cds-font-weight-medium); max-width: 260px; }
+.bp-prog-tip svg { display: block; }
+.bp-prog-tip svg text { font-size: 10px; }
 .bp-notes { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--cds-gap-sm); }
 .bp-notes li { border-left: 3px solid var(--color-border-line); padding-left: var(--cds-pad-sm); max-width: 48rem; line-height: 1.5; }
 .bp-notes .bp-pending { border-left-color: var(--color-warn); }
@@ -410,8 +416,18 @@ dash.draw('programs-table', (el) => {
     hr.append(th);
   });
   const tb = el.createTBody();
+  const tip = progTip(); tip.hidden = true;
   p.data.forEach((r) => {
     const tr = tb.insertRow();
+    tr.tabIndex = 0;
+    tr.setAttribute('aria-label', r.program + ', ' + (m === 'nominal' ? 'as budgeted' : 'after inflation') + ': ' +
+      ys.map((y) => y + ' ' + window.bp.fmt(r[m + '_' + y], 'nominal')).join('; '));
+    const show = (ev) => showProgTip(tip, r, ys, m, ev, tr);
+    tr.addEventListener('pointerenter', show);
+    tr.addEventListener('pointermove', show);
+    tr.addEventListener('focus', show);
+    tr.addEventListener('pointerleave', () => { tip.hidden = true; });
+    tr.addEventListener('blur', () => { tip.hidden = true; });
     tr.insertCell().textContent = r.program;
     tr.insertCell().textContent = window.bp.fmt(r[m + '_' + y0], 'nominal');
     tr.insertCell().textContent = window.bp.fmt(r[m + '_' + y1], 'nominal');
@@ -435,6 +451,66 @@ dash.draw('programs-table', (el) => {
     ' Change is ' + y0 + ' to ' + y1 + '. Percent bars stop at 100%; a \u203a marks a larger change, usually growth from a small base, so read it with the dollar change beside it.';
   cap.style.captionSide = 'bottom'; cap.style.textAlign = 'left';
 });
+
+// Hover tooltip for a program row: its expenses in every year, as bars.
+function progTip() {
+  let t = document.getElementById('bp-prog-tip');
+  if (!t) {
+    t = document.createElement('div'); t.id = 'bp-prog-tip'; t.className = 'bp-tip bp-prog-tip';
+    t.setAttribute('aria-hidden', 'true');  // the row's aria-label carries the same numbers
+    document.querySelector('.bp').append(t);
+  }
+  return t;
+}
+
+function showProgTip(tip, r, ys, m, ev, tr) {
+  ys = [...ys].sort((a, b) => a - b);
+  if (tip.dataset.key !== r.program + '|' + m) {
+    tip.dataset.key = r.program + '|' + m;
+    tip.replaceChildren();
+    const s = dash.data('statement');
+    const est = new Set(m === 'nominal' || s.status !== 'ok' ? [] : s.data.filter((d) => d.estimated_real).map((d) => d.year));
+    const title = document.createElement('p');
+    title.textContent = r.program + (m === 'nominal' ? ', as budgeted' : ', after inflation');
+    tip.append(title);
+    const W = 260, H = 120, mt = 14, mb = 16;
+    const x = d3.scaleBand().domain(ys).range([0, W]).padding(0.2);
+    const vals = ys.map((y) => r[m + '_' + y]);
+    const y = d3.scaleLinear().domain([Math.min(0, d3.min(vals)), Math.max(0, d3.max(vals))]).range([H - mb, mt]);
+    const svg = d3.select(tip).append('svg').attr('width', W).attr('height', H);
+    const short = (v) => { const a = Math.abs(v), s = v < 0 ? '−' : '';
+      return a >= 1e9 ? s + d3.format('.2f')(a / 1e9) + 'B' : a >= 1e6 ? s + d3.format(a >= 1e8 ? '.0f' : '.1f')(a / 1e6) + 'M' : s + d3.format('.2s')(a); };
+    ys.forEach((yr, i) => {
+      const v = vals[i];
+      if (v == null) return;
+      const e = est.has(yr);
+      svg.append('rect').attr('x', x(yr)).attr('width', x.bandwidth())
+        .attr('y', Math.min(y(v), y(0))).attr('height', Math.max(1, Math.abs(y(v) - y(0))))
+        .attr('rx', 2)
+        .style('fill', e ? 'none' : dash.colors[0]).style('stroke', dash.colors[0]).style('stroke-width', e ? 1.5 : 0);
+      svg.append('text').attr('x', x(yr) + x.bandwidth() / 2).attr('y', Math.min(y(v), y(0)) - 3)
+        .attr('text-anchor', 'middle').text(short(v) + (e ? '*' : ''));
+      svg.append('text').attr('x', x(yr) + x.bandwidth() / 2).attr('y', H - 3)
+        .attr('text-anchor', 'middle').text(yr);
+    });
+    svg.append('line').attr('x1', 0).attr('x2', W).attr('y1', y(0)).attr('y2', y(0)).style('stroke', 'var(--cds-chart-axis)');
+    if (est.size && ys.some((yr) => est.has(yr))) {
+      const n = document.createElement('div'); n.className = 'bp-muted'; n.style.margin = '4px 0 0';
+      n.textContent = '* Estimate: uses the latest year\u2019s price index.';
+      tip.append(n);
+    }
+  }
+  tip.hidden = false;
+  // Beside the pointer, or under the row when focused from the keyboard; kept inside the window.
+  const rb = tr.getBoundingClientRect();
+  let left, top;
+  if (ev && ev.clientX != null && ev.type !== 'focus') { left = ev.clientX + 16; top = ev.clientY + 16; }
+  else { left = rb.left + 24; top = rb.bottom + 4; }
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  if (left + w > innerWidth - 8) left = (ev && ev.clientX != null && ev.type !== 'focus' ? ev.clientX - 16 : innerWidth - 8) - w;
+  if (top + h > innerHeight - 8) top = rb.top - h - 4;
+  tip.style.left = Math.max(8, left) + 'px'; tip.style.top = Math.max(8, top) + 'px';
+}
 
 dash.draw('prog-count', (el) => {
   const p = dash.data('programs');
