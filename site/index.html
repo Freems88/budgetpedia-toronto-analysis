@@ -69,7 +69,7 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 .bp svg text { font-size: 11px; fill: var(--cds-text-secondary); font-family: var(--font-anthropic-sans); }
 .bp-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); font-size: var(--cds-font-size-caption); white-space: nowrap; z-index: 2; font-variant-numeric: tabular-nums; }
 .bp-tip b { font-weight: var(--cds-font-weight-medium); }
-.bp-table-wrap { overflow: auto; max-height: 34rem; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); }
+.bp-table-wrap { overflow: auto; max-height: min(44rem, 80vh); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); }
 .bp table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
 .bp th, .bp td { padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); text-align: right; }
 .bp th:first-child, .bp td:first-child { text-align: left; }
@@ -78,8 +78,27 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 .bp-bar-over { border-radius: 0; }
 .bp-over { margin-left: 2px; color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); }
 .bp td:nth-child(5) { white-space: nowrap; min-width: 9rem; }
-.bp tbody tr[tabindex] { cursor: default; }
-.bp tbody tr[tabindex]:hover, .bp tbody tr[tabindex]:focus-visible { background: var(--color-border-line); outline: none; }
+.bp tr.bp-prog-row { cursor: pointer; }
+.bp tr.bp-prog-row:hover, .bp tr.bp-prog-row:focus-within, .bp tr.bp-prog-row.bp-open { background: var(--color-border-line); }
+.bp-disc { font: inherit; background: none; border: 0; color: var(--color-fg); padding: 0; cursor: pointer; text-align: left; }
+.bp-disc::before { content: '\25B8'; display: inline-block; width: 1em; color: var(--color-fg-muted); transition: transform .15s; }
+.bp-disc[aria-expanded="true"]::before { transform: rotate(90deg); }
+.bp-disc:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
+.bp-sort { font: inherit; font-weight: inherit; background: none; border: 0; color: inherit; padding: 0; cursor: pointer; white-space: nowrap; }
+.bp-sort:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
+.bp-sort::after { content: '\2195'; margin-left: 3px; color: var(--cds-chart-muted); }
+.bp th[aria-sort="ascending"] .bp-sort::after { content: '\2191'; color: var(--color-fg); }
+.bp th[aria-sort="descending"] .bp-sort::after { content: '\2193'; color: var(--color-fg); }
+.bp tr.bp-detail > td { background: var(--color-bg); padding: var(--cds-pad-md) var(--cds-pad-lg) var(--cds-pad-lg); text-align: left; white-space: normal; }
+.bp-detail-sum { margin: 0 0 var(--cds-gap-sm); font-size: var(--cds-font-size-body); line-height: 1.5; max-width: 52rem; }
+.bp-detail h4 { font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); margin: var(--cds-gap-md) 0 var(--cds-gap-xs); text-transform: uppercase; letter-spacing: .04em; color: var(--color-fg-muted); }
+.bp-detail table { width: auto; min-width: 36rem; }
+.bp-detail thead th { position: static; background: none; color: var(--color-fg-muted); font-weight: 400; }
+.bp-detail td, .bp-detail th { white-space: nowrap; min-width: 0 !important; }
+.bp-detail td:first-child { white-space: normal; min-width: 14rem !important; }
+.bp-detail tr.bp-total td { font-weight: var(--cds-font-weight-medium); border-bottom: 0; }
+.bp-detail .bp-muted { margin: var(--cds-gap-xs) 0 0; }
+.bp-detail svg { display: block; }
 .bp-prog-tip { position: fixed; padding: var(--cds-pad-sm); white-space: normal; }
 .bp-prog-tip p { margin: 0 0 var(--cds-gap-xs); font-weight: var(--cds-font-weight-medium); max-width: 260px; }
 .bp-prog-tip svg { display: block; }
@@ -147,7 +166,7 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 
   <section id="programs">
     <h2>Expenses by program</h2>
-    <p class="bp-muted">Only programs whose name is the same in every year are shown, <span data-draw="prog-count">—</span> in all. Renamed and reorganized programs are left out until the matches between years are reviewed (note H03). Expenses here leave out charges between divisions.</p>
+    <p class="bp-muted">Only programs whose name is the same in every year are shown, <span data-draw="prog-count">—</span> in all. Renamed and reorganized programs are left out until the matches between years are reviewed (note H03). Expenses here leave out charges between divisions. Select a program to see what it spends on, its own revenues and its services; select a column heading to sort.</p>
     <div class="bp-table-wrap" id="programs-table-wrap" data-embeddable>
       <table data-draw="programs-table" data-source="programs" data-row-key="program" aria-label="Expenses by program"></table>
     </div>
@@ -396,7 +415,10 @@ document.querySelectorAll('#measure button').forEach((btn) => {
 </script>
 
 <script>
-// Programs table.
+// Programs table: sortable columns, and a detail row under any program that is opened.
+window.bp.progSort = window.bp.progSort || { key: 'y1', dir: 'desc' };
+window.bp.progOpen = window.bp.progOpen || new Set();
+
 dash.draw('programs-table', (el) => {
   const p = dash.data('programs'), c = dash.data('program_change');
   el.replaceChildren();
@@ -408,27 +430,64 @@ dash.draw('programs-table', (el) => {
   const y0 = Math.min(...ys), y1 = Math.max(...ys);
   const CAP = 100;  // % bars stop here; bigger changes are marked off the scale
   const cmap = new Map((c.status === 'ok' ? c.data : []).map((r) => [r.program, r]));
+  const st = window.bp.progSort;
+  const cols = [
+    { key: 'program', label: 'Program', field: 'program', src: 'programs', get: (r) => r.program },
+    { key: 'y0', label: String(y0), field: m + '_' + y0, src: 'programs', get: (r) => r[m + '_' + y0] },
+    { key: 'y1', label: String(y1), field: m + '_' + y1, src: 'programs', get: (r) => r[m + '_' + y1] },
+    { key: 'd', label: 'Change, $', field: df, src: 'program_change', get: (r) => cmap.get(r.program)?.[df] },
+    { key: 'p', label: 'Change, %', field: cf, src: 'program_change', get: (r) => cmap.get(r.program)?.[cf] },
+  ];
   const thead = el.createTHead(); const hr = thead.insertRow();
-  const cols = [['program', 'Program', 'programs'], [m + '_' + y0, String(y0), 'programs'], [m + '_' + y1, String(y1), 'programs'], [df, 'Change, $', 'program_change'], [cf, 'Change, %', 'program_change']];
-  cols.forEach(([f, label, src]) => {
-    const th = document.createElement('th'); th.textContent = label; th.setAttribute('data-field', f);
-    if (src !== 'programs') th.setAttribute('data-source', src);
-    hr.append(th);
+  cols.forEach((col) => {
+    const th = document.createElement('th'); th.setAttribute('data-field', col.field);
+    if (col.src !== 'programs') th.setAttribute('data-source', col.src);
+    th.setAttribute('aria-sort', st.key === col.key ? (st.dir === 'asc' ? 'ascending' : 'descending') : 'none');
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'bp-sort'; b.textContent = col.label;
+    b.addEventListener('click', () => {
+      // Names start A to Z; numbers start largest first. A second click reverses.
+      window.bp.progSort = st.key === col.key ? { key: col.key, dir: st.dir === 'asc' ? 'desc' : 'asc' }
+        : { key: col.key, dir: col.key === 'program' ? 'asc' : 'desc' };
+      dash.draw('programs-table');
+      el.querySelector('th[aria-sort]:not([aria-sort="none"]) .bp-sort')?.focus();
+    });
+    th.append(b); hr.append(th);
   });
+  const sortCol = cols.find((col) => col.key === st.key) || cols[2];
+  const sign = st.dir === 'asc' ? 1 : -1;
+  const rowsSorted = [...p.data].sort((a, b) => {
+    const va = sortCol.get(a), vb = sortCol.get(b);
+    if (va == null || vb == null) return (va == null) - (vb == null);  // blanks last either way
+    return sign * (typeof va === 'string' ? va.localeCompare(vb) : va - vb);
+  });
+
   const tb = el.createTBody();
   const tip = progTip(); tip.hidden = true;
-  p.data.forEach((r) => {
-    const tr = tb.insertRow();
-    tr.tabIndex = 0;
-    tr.setAttribute('aria-label', r.program + ', ' + (m === 'nominal' ? 'as budgeted' : 'after inflation') + ': ' +
-      ys.map((y) => y + ' ' + window.bp.fmt(r[m + '_' + y], 'nominal')).join('; '));
-    const show = (ev) => showProgTip(tip, r, ys, m, ev, tr);
+  rowsSorted.forEach((r, i) => {
+    const open = window.bp.progOpen.has(r.program);
+    const tr = tb.insertRow(); tr.className = 'bp-prog-row' + (open ? ' bp-open' : '');
+    const label = r.program + ', ' + (m === 'nominal' ? 'as budgeted' : 'after inflation') + ': ' +
+      ys.map((y) => y + ' ' + window.bp.fmt(r[m + '_' + y], 'nominal')).join('; ');
+    // An open row already shows its years below, so it gets no hover tooltip.
+    const show = (ev) => { if (!window.bp.progOpen.has(r.program)) showProgTip(tip, r, ys, m, ev, tr); };
     tr.addEventListener('pointerenter', show);
     tr.addEventListener('pointermove', show);
-    tr.addEventListener('focus', show);
     tr.addEventListener('pointerleave', () => { tip.hidden = true; });
-    tr.addEventListener('blur', () => { tip.hidden = true; });
-    tr.insertCell().textContent = r.program;
+    const td0 = tr.insertCell();
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'bp-disc';
+    btn.textContent = r.program; btn.setAttribute('aria-expanded', String(open));
+    btn.setAttribute('aria-describedby', 'prog-desc-' + i);
+    const desc = document.createElement('span'); desc.id = 'prog-desc-' + i; desc.hidden = true; desc.textContent = label;
+    btn.addEventListener('focus', (ev) => { if (btn.matches(':focus-visible')) show(ev); });  // keyboard only, not after a click btn.addEventListener('blur', () => { tip.hidden = true; });
+    const toggle = () => {
+      if (window.bp.progOpen.has(r.program)) window.bp.progOpen.delete(r.program); else window.bp.progOpen.add(r.program);
+      tip.hidden = true;
+      dash.draw('programs-table');
+      [...el.querySelectorAll('.bp-disc')].find((x) => x.textContent === r.program)?.focus({ preventScroll: true });
+    };
+    btn.addEventListener('click', (ev) => { ev.stopPropagation(); toggle(); });
+    tr.addEventListener('click', toggle);
+    td0.append(btn, desc);
     tr.insertCell().textContent = window.bp.fmt(r[m + '_' + y0], 'nominal');
     tr.insertCell().textContent = window.bp.fmt(r[m + '_' + y1], 'nominal');
     const ch = cmap.get(r.program);
@@ -445,12 +504,129 @@ dash.draw('programs-table', (el) => {
       td.append(bar);
       if (over) { const o = document.createElement('span'); o.className = 'bp-over'; o.textContent = '›'; o.setAttribute('aria-label', 'past the 100% scale'); td.append(o); }
     }
+    if (open) {
+      const dr = tb.insertRow(); dr.className = 'bp-detail';
+      const dc = dr.insertCell(); dc.colSpan = cols.length;
+      progDetail(dc, r.program, m, [...ys].sort((a, b) => a - b));
+    }
   });
   const cap = el.createCaption(); cap.className = 'bp-muted';
   cap.textContent = (m === 'nominal' ? 'Expenses as budgeted.' : 'Expenses after inflation.') +
     ' Change is ' + y0 + ' to ' + y1 + '. Percent bars stop at 100%; a \u203a marks a larger change, usually growth from a small base, so read it with the dollar change beside it.';
   cap.style.captionSide = 'bottom'; cap.style.textAlign = 'left';
 });
+
+// What one program spends on, its own revenues and its services, from program_detail.
+function progDetail(cell, program, m, ys) {
+  const d = dash.data('program_detail');
+  if (d.status !== 'ok') { cell.textContent = d.status === 'error' ? 'The detail couldn\u2019t load.' : 'Loading\u2026'; return; }
+  const rows = d.data.filter((r) => r.program === program);
+  const y0 = ys[0], y1 = ys[ys.length - 1];
+  const fmt = (v) => window.bp.fmt(v, 'nominal');
+  const lines = (kind) => d3.groups(rows.filter((r) => r.kind === kind), (r) => r.label)
+    .map(([label, rs]) => ({ label, by: new Map(rs.map((r) => [r.year, r])) }));
+  const total = (ls, y) => d3.sum(ls, (l) => l.by.get(y)?.[m] ?? 0);
+  const exp = lines('expense').sort((a, b) => total([b], y1) - total([a], y1));
+  const rev = lines('revenue').sort((a, b) => total([b], y1) - total([a], y1));
+  const svc = lines('service').sort((a, b) => total([b], y1) - total([a], y1) || total([b], y0) - total([a], y0));
+  const E0 = total(exp, y0), E1 = total(exp, y1), R0 = total(rev, y0), R1 = total(rev, y1);
+
+  const sum = document.createElement('p'); sum.className = 'bp-detail-sum';
+  const share = (r, e) => e > 0 ? d3.format('.0%')(Math.max(0, r) / e) : '—';
+  sum.textContent = 'In ' + y1 + ', ' + program + ' budgeted ' + fmt(E1) + ' of expenses' + (m === 'real' ? ' after inflation' : '') + '. ' +
+    (R1 <= 0 ? 'It budgeted no revenues of its own, so all of it is paid from property tax and the City\u2019s other general revenues, which aren\u2019t assigned to programs, or from reserves.'
+      : R1 >= E1 ? 'Its own revenues, ' + fmt(R1) + ', are more than its expenses (' + share(R0, E0) + ' of them in ' + y0 + ').'
+      : 'Its own revenues, ' + fmt(R1) + ', cover ' + share(R1, E1) + ' of that (' + share(R0, E0) + ' in ' + y0 +
+        '). The rest is paid from property tax and the City\u2019s other general revenues, which aren\u2019t assigned to programs, or from reserves.');
+  const pnotes = [...new Set(rows.flatMap((r) => (r.caveats || '').split(';').filter(Boolean)))];
+  if (pnotes.length) {
+    sum.append(' See note ');
+    pnotes.forEach((x, i) => { if (i) sum.append(', '); const a = document.createElement('a'); a.href = '#note-' + x; a.textContent = x; a.addEventListener('click', (ev) => ev.stopPropagation()); sum.append(a); });
+    sum.append('.');
+  }
+  cell.append(sum);
+
+  section(cell, 'What it spends on', exp, true, 'Total expenses');
+  if (rev.length) section(cell, 'Its own revenues', rev, false, 'Total own revenues');
+  else { const h = document.createElement('h4'); h.textContent = 'Its own revenues'; const n = document.createElement('p'); n.className = 'bp-muted'; n.textContent = 'None budgeted in these years.'; cell.append(h, n); }
+  section(cell, 'By service', svc, true, null);
+  const n = document.createElement('p'); n.className = 'bp-muted';
+  n.textContent = 'Groups are Budgetpedia\u2019s. Services are named as the City lists them each year; a renamed service shows as two lines, each with years left blank. Charges between divisions and transfers to or from reserves are left out. Notes that cover a whole statement line are listed under What isn\u2019t settled yet.';
+  cell.append(n);
+
+  function section(parent, title, ls, withShare, totalLabel) {
+    const h = document.createElement('h4'); h.textContent = title; parent.append(h);
+    const wrap = document.createElement('div'); wrap.style.overflowX = 'auto';
+    const t = document.createElement('table');
+    t.setAttribute('aria-label', program + ': ' + title.toLowerCase() + ', ' + (m === 'nominal' ? 'as budgeted' : 'after inflation'));
+    const hr = t.createTHead().insertRow();
+    ['', String(y0), String(y1), 'Change, $', withShare ? 'Share of ' + y1 : null, ys.length + ' years'].filter((x) => x !== null)
+      .forEach((x) => { const th = document.createElement('th'); th.textContent = x; hr.append(th); });
+    const tb = t.createTBody();
+    const T1 = total(ls, y1);
+    const allVals = ls.flatMap((l) => ys.map((y) => l.by.get(y)?.[m]).filter((v) => v != null));
+    const ext = [Math.min(0, d3.min(allVals) ?? 0), Math.max(0, d3.max(allVals) ?? 0)];
+    ls.forEach((l) => {
+      const tr = tb.insertRow();
+      tr.insertCell().textContent = l.label;
+      const v0 = l.by.get(y0)?.[m], v1 = l.by.get(y1)?.[m];
+      tr.insertCell().textContent = v0 != null ? fmt(v0) : '—';
+      tr.insertCell().textContent = v1 != null ? fmt(v1) : '—';
+      tr.insertCell().textContent = v0 != null && v1 != null ? ((v1 - v0) > 0 ? '+' : '') + fmt(v1 - v0) : '—';
+      if (withShare) tr.insertCell().textContent = v1 != null && T1 > 0 ? d3.format('.1%')(v1 / T1) : '—';
+      spark(tr.insertCell(), l, ext);
+    });
+    if (totalLabel && ls.length > 1) {
+      const tr = tb.insertRow(); tr.className = 'bp-total';
+      tr.insertCell().textContent = totalLabel;
+      const a = total(ls, y0), b = total(ls, y1);
+      tr.insertCell().textContent = fmt(a); tr.insertCell().textContent = fmt(b);
+      tr.insertCell().textContent = (b - a > 0 ? '+' : '') + fmt(b - a);
+      if (withShare) tr.insertCell().textContent = '';
+      tr.insertCell();
+    }
+    wrap.append(t); parent.append(wrap);
+  }
+
+  // One line per row, all on the section's shared scale from zero, so lines compare within a section.
+  function spark(td, l, ext) {
+    const W = 120, H = 30, pad = 5;
+    const x = d3.scalePoint().domain(ys).range([pad, W - pad]);
+    const y = d3.scaleLinear().domain(ext).range([H - 3, 3]);
+    const pts = ys.map((yr) => ({ yr, v: l.by.get(yr)?.[m] }));
+    const svg = d3.select(td).append('svg').attr('width', W).attr('height', H).attr('role', 'img')
+      .attr('aria-label', l.label + ': ' + pts.map((p) => p.yr + ' ' + (p.v != null ? fmt(p.v) : 'none')).join('; '));
+    svg.append('line').attr('x1', 0).attr('x2', W).attr('y1', y(0)).attr('y2', y(0)).style('stroke', 'var(--cds-chart-axis)');
+    svg.append('path').datum(pts).attr('d', d3.line().defined((p) => p.v != null).x((p) => x(p.yr)).y((p) => y(p.v)))
+      .style('fill', 'none').style('stroke', dash.colors[0]).style('stroke-width', 2);
+    const dot = svg.append('circle').attr('r', 3.5).style('fill', dash.colors[0]).style('stroke', 'var(--color-bg)').style('stroke-width', 1.5).style('display', 'none');
+    const tip = sparkTip();
+    svg.append('rect').attr('width', W).attr('height', H).style('fill', 'transparent')
+      .on('pointermove', (ev) => {
+        const [px] = d3.pointer(ev);
+        const p = pts.reduce((a, b) => Math.abs(x(b.yr) - px) < Math.abs(x(a.yr) - px) ? b : a);
+        if (p.v != null) dot.attr('cx', x(p.yr)).attr('cy', y(p.v)).style('display', null); else dot.style('display', 'none');
+        tip.replaceChildren();
+        const b = document.createElement('b'); b.textContent = p.yr + ': ';
+        tip.append(b, p.v != null ? fmt(p.v) : 'not in this year');
+        tip.hidden = false;
+        const w = tip.offsetWidth;
+        tip.style.left = Math.min(ev.clientX + 12, innerWidth - w - 8) + 'px';
+        tip.style.top = (ev.clientY - tip.offsetHeight - 10) + 'px';
+      })
+      .on('pointerleave', () => { tip.hidden = true; dot.style('display', 'none'); });
+  }
+}
+
+function sparkTip() {
+  let t = document.getElementById('bp-spark-tip');
+  if (!t) {
+    t = document.createElement('div'); t.id = 'bp-spark-tip'; t.className = 'bp-tip'; t.style.position = 'fixed';
+    t.setAttribute('aria-hidden', 'true'); t.hidden = true;
+    document.querySelector('.bp').append(t);
+  }
+  return t;
+}
 
 // Hover tooltip for a program row: its expenses in every year, as bars.
 function progTip() {

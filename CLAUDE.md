@@ -49,6 +49,10 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
   "Drawn from reserves".
 - The series color is the dataviz reference palette's slot 1: `#257de0` on light and `#338ced` on dark.
   Both are validated, and an earlier custom teal failed the check.
+- Program table: columns sort (names A to Z first, numbers largest first). Selecting a program opens a detail row
+  from `data/program_detail.json`: expenses by upstream's group, the program's own revenues, and expenses by the
+  City's service names (not matched across years). It sums to the table's totals. Only caveats with a
+  `match_program` show in the detail, because a line-wide caveat is about rows that may be in any program.
 - Program table: % bars are capped at 100%, with a › past that, and there's a dollar-change column beside them.
   That's because growth from small bases (Housing Secretariat, +6,000% from 2020) would otherwise set the scale.
 - Test locally with `python -m http.server 8765 --bind 127.0.0.1 --directory out/site`.
@@ -75,5 +79,6 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
 2. Upstream's "all-years update" will settle H04 (the "from current" rows) and may settle H05 and H08. Watch its
    agenda, then delete the rows.
 3. Bump the workflow's actions off Node 20 (GitHub deprecation warning): checkout, setup-python, upload-pages-artifact.
-4. Possible next features: charts of program trends, and the functional or organizational groupings from Henrik's
-   integrated budget model (`upstream/notes/2026-12-18-integrated-budget-model.md`) as extra mapping tables.
+4. Possible next features: a walk from the City's published totals to the restated statement (upstream's
+   `reconciliation.csv`), and which programs drove each line's change. Not the functional view: Henrik has
+   deferred "the view by function" (upstream `sessions/agenda.md`), so building our own would break the one rule.

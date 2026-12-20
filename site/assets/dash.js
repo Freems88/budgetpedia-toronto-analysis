@@ -5,6 +5,7 @@ window.dash = (function () {
   const SOURCES = {
     statement: 'data/statement.json',
     programs: 'data/programs.json',
+    program_detail: 'data/program_detail.json',
     notes: 'data/notes.json',
   };
   const state = {};

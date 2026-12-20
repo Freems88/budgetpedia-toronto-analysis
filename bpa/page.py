@@ -105,6 +105,45 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
     swap = {r.caveat_id: r.pending for r in cav.itertuples() if r.pending}
     for r in rows:
         r["caveats"] = ";".join(dict.fromkeys(swap.get(c, c) for c in r["caveats"].split(";") if c))
+
+    # Program detail: the same rows as the table, broken down by upstream's own groups and the
+    # City's service names. Sums only; no row is re-sorted. Internal charges stay out, as in the table.
+    shown = set(by_prog.index)
+    pr = nrows[nrows["program_canonical"].isin(shown)]
+    parts = []
+    e = pr[(pr["adj_type"] == "expense") & (pr["group"] != "Internal charges")]
+    parts.append(e.groupby(["program_canonical", "year", "group"])["value"].sum().reset_index()
+                 .assign(kind="expense", item="Expenses").rename(columns={"group": "label"}))
+    rv = pr[pr["adj_type"] == "revenue"]
+    parts.append(rv.groupby(["program_canonical", "year", "group"])["value"].sum().reset_index()
+                 .assign(kind="revenue", item="Revenues").rename(columns={"group": "label"}))
+    parts.append(e.assign(service=e["service"].str.strip())
+                 .groupby(["program_canonical", "year", "service"])["value"].sum().reset_index()
+                 .assign(kind="service", item="Expenses").rename(columns={"service": "label"}))
+    det = pd.concat(parts, ignore_index=True)
+    det = det[det["value"].round(0) != 0]
+    det["group"] = det["label"].where(det["kind"] != "service", "")
+    det = caveats.attach(det, item_col="item", group_col="group", program_col="program_canonical")
+    # Only caveats that name a program travel to its detail. One that names a statement line but no
+    # program is about some rows of that line, which may be in any program; the notes section has it.
+    named = set(cav.loc[cav["match_program"] != "", "caveat_id"])
+    det["caveats"] = det["caveats"].map(lambda s: ";".join(x for x in s.split(";") if x in named))
+    detail_rows = []
+    for r in det.sort_values(["program_canonical", "kind", "label", "year"]).itertuples():
+        c = cpi.get(r.year, cpi.iloc[-1])
+        detail_rows.append({
+            "program": r.program_canonical, "kind": r.kind, "label": r.label, "year": int(r.year),
+            "nominal": _num(r.value), "real": _num(r.value * cpi[base] / c),
+            "caveats": ";".join(dict.fromkeys(swap.get(x, x) for x in r.caveats.split(";") if x)),
+        })
+    detail = {
+        "rows": detail_rows,
+        "meta": _meta(manifest, "output/{year}.normalized-budget.csv")
+                + [{"label": "Expenses", "value": "adj_type = expense, by upstream's group column, excluding Internal charges (same total as the program table)."},
+                   {"label": "Revenues", "value": "adj_type = revenue, by upstream's group column: the program's own revenues. Property tax and other general revenue are not assigned to programs."},
+                   {"label": "Services", "value": "The same expenses by the City's service column, as named in each year; names are not matched across years."},
+                   {"label": "Left out", "value": "Internal transfers (adj_type = transfer), such as reserve draws booked in a program."}],
+    }
     page_years = set(years)
     notes = []
     for c in cav.itertuples():
@@ -122,6 +161,6 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
 
     d = out / "page"
     d.mkdir(parents=True, exist_ok=True)
-    for name, doc in (("statement", statement_doc()), ("programs", programs), ("notes", notes_doc)):
+    for name, doc in (("statement", statement_doc()), ("programs", programs), ("program_detail", detail), ("notes", notes_doc)):
         (d / f"{name}.json").write_text(json.dumps(doc, indent=1, allow_nan=False), encoding="utf-8")
     return d
