@@ -50,9 +50,19 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
   "Drawn from reserves".
 - The series color is the dataviz reference palette's slot 1: `#257de0` on light and `#338ced` on dark.
   Both are validated, and an earlier custom teal failed the check.
-- "How programs have changed": one small chart per matched program (own scale from zero), sortable, 12 shown
-  then "Show all". It reads `programs.json`; per resident divides real dollars by the population the statement
-  used. Selecting a chart opens that program's detail row in the table.
+- Style: a sticky toolbar holds the section links and the amounts toggle. Figures use the sans font with lining,
+  tabular digits (Georgia's old-style digits looked uneven); the serif is kept for the page title only.
+- Headline tiles each carry a small trend line. Small-multiple grids pick a column count that leaves no card alone
+  in the last row.
+- "Where the money comes from" leads with the latest year's sources on one shared scale with their shares; the
+  own-scale cards follow as "Each source over time".
+- "Where the surplus goes" leads with a waterfall per year: surplus, minus each use, plus reserve draws, to $0. It
+  takes every Internal transfers item except the two net lines, with "Contributions from reserves" added back; that
+  ties in every year 2020 to 2026 (2021 includes the two Parking Authority lines). "As a flow" switches to a sankey:
+  sources (surplus, reserve draws, Parking Authority lines) pool in one middle node, then split into the uses. Keep the
+  pool: the data doesn't say which source paid for which use. Nodes get room for their labels; flows stay to scale.
+- Program table has a trend column (every year, own scale from zero). It replaced the separate grid of program
+  charts, which listed the same programs again.
 - Program table: columns sort (names A to Z first, numbers largest first). Selecting a program opens a detail row
   from `data/program_detail.json`: expenses by upstream's group, the program's own revenues, and expenses by the
   City's service names (not matched across years). It sums to the table's totals. Only caveats with a

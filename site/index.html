@@ -47,9 +47,31 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 .bp h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-xs); }
 .bp h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: var(--cds-gap-md) 0 var(--cds-gap-xs); }
 .bp-kicker { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin: 0 0 var(--cds-gap-xs); text-transform: uppercase; letter-spacing: .04em; }
+.bp b, .bp-lede { font-variant-numeric: tabular-nums lining-nums; }
 .bp-lede { font-size: var(--cds-font-size-body); max-width: 44rem; line-height: 1.55; margin: 0 0 var(--cds-gap-sm); }
 .bp-muted { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); max-width: 44rem; line-height: 1.5; margin: 0 0 var(--cds-gap-md); }
-.bp section { margin-top: var(--cds-gap-xl); }
+.bp section { margin-top: var(--cds-gap-xl); scroll-margin-top: 4.5rem; }
+.bp-toolbar { position: sticky; top: 0; z-index: 3; background: var(--color-bg); display: flex; flex-wrap: wrap; align-items: center; gap: var(--cds-gap-xs) var(--cds-gap-md); padding: var(--cds-pad-sm) 0; margin: var(--cds-gap-md) 0; border-bottom: 1px solid var(--color-border-line); }
+.bp-toolbar .bp-controls { margin: 0 0 0 auto; flex: none; }
+.bp-nav { display: flex; gap: var(--cds-gap-xs) var(--cds-gap-md); overflow-x: auto; font-size: var(--cds-font-size-caption); scrollbar-width: none; flex: 1 1 auto; min-width: 0; }
+.bp-nav a { color: var(--color-fg-muted); text-decoration: none; white-space: nowrap; padding: var(--cds-pad-xs) 0; }
+.bp-nav a:hover, .bp-nav a:focus-visible { color: var(--color-fg); text-decoration: underline; }
+@media (max-width: 48rem) { .bp-nav { flex-basis: 100%; } .bp-toolbar .bp-controls { margin-left: 0; flex: 1 1 100%; } }
+.bp-mix { display: grid; grid-template-columns: minmax(0, 14rem) minmax(4rem, 1fr) 5.5rem 3rem; align-items: center; gap: var(--cds-gap-sm); font-size: var(--cds-font-size-caption); padding: 3px var(--cds-pad-xs); font-variant-numeric: tabular-nums; border-radius: 4px; }
+.bp-mix:hover { background: var(--color-border-line); }
+.bp-mix .bp-wamt { text-align: right; white-space: nowrap; }
+.bp-mix .bp-share { text-align: right; color: var(--color-fg-muted); }
+.bp-mix.bp-wtotal:hover { background: none; }
+.bp-mix-card { max-width: 52rem; margin-bottom: var(--cds-gap-md); }
+@media (max-width: 30rem) { .bp-mix { grid-template-columns: minmax(0, 1fr) 3rem 4.5rem 2.5rem; } }
+.bp-wf-card { max-width: 52rem; margin-bottom: var(--cds-gap-md); }
+.bp-wf .bp-grow { grid-template-columns: minmax(0, 14rem) minmax(6rem, 1fr) 6rem; }
+@media (max-width: 30rem) { .bp-wf .bp-grow { grid-template-columns: minmax(0, 1fr) 4rem 4.5rem; } }
+.bp-sur-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--cds-gap-lg); }
+.bp-flow svg { display: block; overflow: visible; }
+.bp-flow .bp-link { cursor: default; transition: fill-opacity .1s; }
+.bp-flow svg tspan.bp-fl-v { fill: var(--color-fg); font-weight: var(--cds-font-weight-medium); font-variant-numeric: tabular-nums; }
+.bp-subhead { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); text-transform: uppercase; letter-spacing: .04em; margin: var(--cds-gap-lg) 0 var(--cds-gap-sm); font-weight: 400; }
 .bp-controls { display: flex; flex-wrap: wrap; gap: var(--cds-gap-xs); margin: var(--cds-gap-md) 0; }
 .bp-controls button { font: inherit; font-size: var(--cds-font-size-caption); padding: var(--cds-pad-xs) var(--cds-pad-md); border: 1px solid var(--color-border-line); background: var(--color-panel); color: var(--color-fg); border-radius: 999px; cursor: pointer; }
 .bp-controls button[aria-pressed="true"] { background: var(--color-fg); color: var(--color-bg); border-color: var(--color-fg); }
@@ -57,14 +79,15 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 .bp-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: var(--cds-gap-md); }
 .bp-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); position: relative; min-width: 0; }
 .bp-tile-label { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0; }
-.bp-tile-value { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: var(--cds-gap-xs) 0; font-variant-numeric: tabular-nums; }
+.bp-tile-value { font-weight: var(--cds-font-weight-medium); font-size: var(--cds-font-size-title); margin: var(--cds-gap-xs) 0; font-variant-numeric: tabular-nums lining-nums; letter-spacing: -.01em; }
+.bp-tile-spark { display: block; margin-top: var(--cds-gap-sm); }
 .bp-tile-change { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0; }
 .bp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: var(--cds-gap-md); min-height: 10rem; }
 .bp-sm-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--cds-gap-sm); }
 .bp-sm-title { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: 0; }
 .bp-sm-notes { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); white-space: nowrap; }
 .bp-sm-notes a { color: inherit; }
-.bp-sm-value { font-family: var(--font-anthropic-serif); font-size: var(--cds-font-size-heading); margin: var(--cds-gap-xs) 0 0; font-variant-numeric: tabular-nums; }
+.bp-sm-value { font-weight: var(--cds-font-weight-medium); font-size: var(--cds-font-size-heading); margin: var(--cds-gap-xs) 0 0; font-variant-numeric: tabular-nums lining-nums; }
 .bp-sm-change { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0 0 var(--cds-gap-xs); }
 .bp svg text { font-size: 11px; fill: var(--cds-text-secondary); font-family: var(--font-anthropic-sans); }
 .bp-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); font-size: var(--cds-font-size-caption); white-space: nowrap; z-index: 2; font-variant-numeric: tabular-nums; }
@@ -78,6 +101,8 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 .bp-bar-over { border-radius: 0; }
 .bp-over { margin-left: 2px; color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); }
 .bp td:nth-child(5) { white-space: nowrap; min-width: 9rem; }
+.bp td.bp-trend { text-align: left; padding-top: 2px; padding-bottom: 2px; }
+.bp td.bp-trend svg { display: block; }
 .bp tr.bp-prog-row { cursor: pointer; }
 .bp tr.bp-prog-row:hover, .bp tr.bp-prog-row:focus-within, .bp tr.bp-prog-row.bp-open { background: var(--color-border-line); }
 .bp-disc { font: inherit; background: none; border: 0; color: var(--color-fg); padding: 0; cursor: pointer; text-align: left; }
@@ -131,11 +156,6 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 .bp-grow.bp-gsoft { color: var(--color-fg-muted); }
 .bp-growth-card { max-width: 52rem; }
 @media (max-width: 30rem) { .bp-grow { grid-template-columns: minmax(0, 1fr) 3.5rem 4.5rem; } }
-.bp-ptrend .bp-card { cursor: pointer; }
-.bp-ptrend .bp-card:hover, .bp-ptrend .bp-card:focus-visible { border-color: var(--cds-chart-reference); outline: none; }
-.bp-ptrend .bp-sm-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bp-more { font: inherit; font-size: var(--cds-font-size-caption); margin-top: var(--cds-gap-md); padding: var(--cds-pad-xs) var(--cds-pad-md); border: 1px solid var(--color-border-line); background: var(--color-panel); color: var(--color-fg); border-radius: 999px; cursor: pointer; }
-.bp-more:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
 .bp-notes { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--cds-gap-sm); }
 .bp-notes li { border-left: 3px solid var(--color-border-line); padding-left: var(--cds-pad-sm); max-width: 48rem; line-height: 1.5; }
 .bp-notes .bp-pending { border-left-color: var(--color-warn); }
@@ -155,10 +175,15 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
     <p class="bp-muted">These are approved budgets, not what was actually spent. The figures are Budgetpedia's restatement of the City's detailed budgets as an ordinary income statement: money moved between City accounts, such as reserve draws, is a transfer rather than revenue. Some of it is estimated, and it has been checked by AI reviewers, not yet by an independent person. Notes such as <a href="#notes">H04</a> point to what isn't settled.</p>
   </header>
 
-  <div class="bp-controls" role="group" aria-label="Show amounts as" id="measure">
-    <button type="button" data-measure="nominal" aria-pressed="true">Dollars as budgeted</button>
-    <button type="button" data-measure="real" aria-pressed="false">After inflation</button>
-    <button type="button" data-measure="real_per_resident" aria-pressed="false">Per resident, after inflation</button>
+  <div class="bp-toolbar">
+    <nav class="bp-nav" aria-label="Sections">
+      <a href="#revenues">Revenues</a><a href="#expenses">Expenses</a><a href="#surplus">Surplus</a><a href="#walk">City's budget</a><a href="#programs">Programs</a><a href="#growth">Drivers</a><a href="#notes">Notes</a>
+    </nav>
+    <div class="bp-controls" role="group" aria-label="Show amounts as" id="measure">
+      <button type="button" data-measure="nominal" aria-pressed="true">As budgeted</button>
+      <button type="button" data-measure="real" aria-pressed="false">After inflation</button>
+      <button type="button" data-measure="real_per_resident" aria-pressed="false">Per resident, after inflation</button>
+    </div>
   </div>
 
   <div class="bp-tiles" id="headline">
@@ -166,22 +191,28 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
       <p class="bp-tile-label">Revenues, <span data-draw="last-year">—</span></p>
       <p class="bp-tile-value" data-draw="tile-rev" data-source="statement">—</p>
       <p class="bp-tile-change" data-draw="tile-rev-change" data-source="line_change">—</p>
+      <svg class="bp-tile-spark" data-draw="tile-rev-spark" data-source="statement" height="32" width="100%"></svg>
     </div>
     <div class="bp-card" id="tile-expenses" data-embeddable>
       <p class="bp-tile-label">Expenses, <span data-draw="last-year">—</span></p>
       <p class="bp-tile-value" data-draw="tile-exp" data-source="statement">—</p>
       <p class="bp-tile-change" data-draw="tile-exp-change" data-source="line_change">—</p>
+      <svg class="bp-tile-spark" data-draw="tile-exp-spark" data-source="statement" height="32" width="100%"></svg>
     </div>
     <div class="bp-card" id="tile-surplus" data-embeddable>
       <p class="bp-tile-label">Operating surplus, <span data-draw="last-year">—</span></p>
       <p class="bp-tile-value" data-draw="tile-sur" data-source="statement">—</p>
       <p class="bp-tile-change" data-draw="tile-sur-change" data-source="line_change">—</p>
+      <svg class="bp-tile-spark" data-draw="tile-sur-spark" data-source="statement" height="32" width="100%"></svg>
     </div>
   </div>
 
   <section id="revenues">
     <h2>Where the money comes from</h2>
-    <p class="bp-muted">Revenue from outside the City, by source. Each chart has its own scale, starting at zero, so compare shapes across charts and sizes within one.</p>
+    <p class="bp-muted">Revenue from outside the City, by source. The bars share one scale, so they show how big each source is.</p>
+    <div class="bp-card bp-mix-card" data-draw="rev-mix" data-source="statement" id="revenues-mix" data-embeddable></div>
+    <h3 class="bp-subhead">Each source over time</h3>
+    <p class="bp-muted">Each chart has its own scale, starting at zero, so compare shapes across charts and sizes within one.</p>
     <div class="bp-grid" data-draw="grid-revenues" data-source="statement line_change" id="revenues-grid" data-embeddable></div>
   </section>
 
@@ -193,7 +224,14 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 
   <section id="surplus">
     <h2>Where the surplus goes</h2>
-    <p class="bp-muted">The operating surplus isn't money left over. Council directs it to reserves and capital projects, and to repaying debt, net of what it draws back from reserves.</p>
+    <p class="bp-muted">The operating surplus isn't money left over. Council directs it to reserves and capital projects, and to repaying debt, net of what it draws back from reserves. Start from the surplus and follow each step: nothing is left at the end.</p>
+    <div class="bp-sur-pick">
+      <div class="bp-controls" role="group" aria-label="Year" data-draw="sur-years" data-source="statement"></div>
+      <div class="bp-controls" role="group" aria-label="Show as" data-draw="sur-view" data-source="statement"></div>
+    </div>
+    <div class="bp-card bp-wf-card bp-wf" data-draw="sur-wf" data-source="statement" id="surplus-waterfall" data-embeddable></div>
+    <div class="bp-card bp-wf-card" data-draw="sur-flow" data-source="statement" id="surplus-flow" data-embeddable hidden></div>
+    <h3 class="bp-subhead">Each use over time</h3>
     <div class="bp-grid" data-draw="grid-transfers" data-source="statement line_change" id="surplus-grid" data-embeddable></div>
   </section>
 
@@ -205,17 +243,9 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
     <p class="bp-muted" data-draw="walk-foot" data-source="walk"></p>
   </section>
 
-  <section id="program-trends">
-    <h2>How programs have changed</h2>
-    <p class="bp-muted">Expenses of each program in every year shown, leaving out charges between divisions. Each chart has its own scale, starting at zero, so compare shapes across charts and sizes within one. Only programs named the same in every year are here (note H03). Select a chart to open that program in the table below.</p>
-    <div class="bp-controls" role="group" aria-label="Order programs by" data-draw="ptrend-sort" data-source="programs"></div>
-    <div class="bp-grid bp-ptrend" data-draw="ptrend-grid" data-source="programs" id="program-trends-grid" data-embeddable></div>
-    <button type="button" class="bp-more" data-draw="ptrend-more" data-source="programs"></button>
-  </section>
-
   <section id="programs">
     <h2>Expenses by program</h2>
-    <p class="bp-muted">Only programs whose name is the same in every year are shown, <span data-draw="prog-count">—</span> in all. Renamed and reorganized programs are left out until the matches between years are reviewed (note H03). Expenses here leave out charges between divisions. Select a program to see what it spends on, its own revenues and its services; select a column heading to sort.</p>
+    <p class="bp-muted">Only programs whose name is the same in every year are shown, <span data-draw="prog-count">—</span> in all. Renamed and reorganized programs are left out until the matches between years are reviewed (note H03). Expenses here leave out charges between divisions. The trend column draws every year on the program's own scale, starting at zero. Select a program to see what it spends on, its own revenues and its services; select a column heading to sort.</p>
     <div class="bp-table-wrap" id="programs-table-wrap" data-embeddable>
       <table data-draw="programs-table" data-source="programs" data-row-key="program" aria-label="Expenses by program"></table>
     </div>
@@ -323,7 +353,8 @@ document.querySelectorAll('#measure button').forEach((btn) => {
     window.bp.measure = btn.getAttribute('data-measure');
     document.querySelectorAll('#measure button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
     ['tile-rev', 'tile-exp', 'tile-sur', 'tile-rev-change', 'tile-exp-change', 'tile-sur-change',
-     'grid-revenues', 'grid-expenses', 'grid-transfers', 'programs-table', 'growth-sentence', 'growth-chart', 'ptrend-grid'].forEach((n) => dash.draw(n));
+     'tile-rev-spark', 'tile-exp-spark', 'tile-sur-spark', 'rev-mix', 'sur-wf', 'sur-flow',
+     'grid-revenues', 'grid-expenses', 'grid-transfers', 'programs-table', 'growth-sentence', 'growth-chart'].forEach((n) => dash.draw(n));
   });
 });
 </script>
@@ -361,6 +392,24 @@ document.querySelectorAll('#measure button').forEach((btn) => {
         : '—';
       el.setAttribute('data-field', f);
       el.setAttribute('data-where', 'line_id=' + window.bp.enc(id));
+    });
+    // A small trend under each tile: every year, own scale from zero, hollow dot for an estimate.
+    dash.draw('tile-' + k + '-spark', (el) => {
+      const s = S(), m = window.bp.measure;
+      el.replaceChildren();
+      if (s.status !== 'ok') return;
+      const rs = s.data.filter((d) => d.line_id === id).sort((a, b) => a.year - b.year);
+      const W = el.clientWidth || el.parentNode.clientWidth || 200, H = 32;
+      const x = d3.scalePoint().domain(rs.map((r) => r.year)).range([5, W - 5]);
+      const y = d3.scaleLinear().domain([Math.min(0, d3.min(rs, (r) => r[m])), Math.max(0, d3.max(rs, (r) => r[m]))]).range([H - 2, 5]);
+      const g = d3.select(el);
+      g.attr('role', 'img').attr('aria-label', rs.map((r) => r.year + ' ' + window.bp.fmt(r[m], m)).join('; '));
+      g.append('line').attr('x1', 0).attr('x2', W).attr('y1', y(0)).attr('y2', y(0)).style('stroke', 'var(--cds-chart-axis)');
+      g.append('path').datum(rs).attr('d', d3.line().x((r) => x(r.year)).y((r) => y(r[m])))
+        .style('fill', 'none').style('stroke', dash.colors[0]).style('stroke-width', 2).style('stroke-linejoin', 'round');
+      const l = rs.at(-1), est = l.estimated_real && m !== 'nominal';
+      g.append('circle').attr('cx', x(l.year)).attr('cy', y(l[m])).attr('r', 3.5)
+        .style('fill', est ? 'var(--color-panel)' : dash.colors[0]).style('stroke', dash.colors[0]).style('stroke-width', 2);
     });
   }
 })();
@@ -465,6 +514,15 @@ document.querySelectorAll('#measure button').forEach((btn) => {
       const groups = d3.groups(s.data.filter(pick), (r) => r.line_id)
         .map(([, rs]) => rs.sort((a, b) => a.year - b.year))
         .sort((a, b) => a[0].position - b[0].position);
+      // Columns that leave the fewest empty places in the last row, so no card sits alone.
+      const gap = parseFloat(getComputedStyle(el).columnGap) || 16, min = 15 * 16;
+      const most = Math.max(1, Math.floor((el.clientWidth + gap) / (min + gap)));
+      let cols = most, empty = Infinity;
+      for (let n = most; n >= Math.max(1, Math.ceil(most * 2 / 3)); n--) {
+        const e = Math.ceil(groups.length / n) * n - groups.length;
+        if (e < empty) { cols = n; empty = e; }
+      }
+      el.style.gridTemplateColumns = 'repeat(' + Math.min(cols, groups.length || 1) + ', minmax(0, 1fr))';
       groups.forEach((rs) => card(el, rs, c.status === 'ok' ? c.data : [], years, m));
     });
   }
@@ -494,11 +552,16 @@ dash.draw('programs-table', (el) => {
     { key: 'y1', label: String(y1), field: m + '_' + y1, src: 'programs', get: (r) => r[m + '_' + y1] },
     { key: 'd', label: 'Change, $', field: df, src: 'program_change', get: (r) => cmap.get(r.program)?.[df] },
     { key: 'p', label: 'Change, %', field: cf, src: 'program_change', get: (r) => cmap.get(r.program)?.[cf] },
+    { key: 'trend', label: ys.length + ' years', field: m, src: 'programs', plain: true },
   ];
+  const ysAsc = [...ys].sort((a, b) => a - b);
+  const sd = dash.data('statement');
+  const estYears = new Set(m === 'nominal' || sd.status !== 'ok' ? [] : sd.data.filter((d) => d.estimated_real).map((d) => d.year));
   const thead = el.createTHead(); const hr = thead.insertRow();
   cols.forEach((col) => {
     const th = document.createElement('th'); th.setAttribute('data-field', col.field);
     if (col.src !== 'programs') th.setAttribute('data-source', col.src);
+    if (col.plain) { th.textContent = col.label; th.style.textAlign = 'left'; th.style.fontWeight = '400'; th.style.color = 'var(--color-fg-muted)'; hr.append(th); return; }
     th.setAttribute('aria-sort', st.key === col.key ? (st.dir === 'asc' ? 'ascending' : 'descending') : 'none');
     const b = document.createElement('button'); b.type = 'button'; b.className = 'bp-sort'; b.textContent = col.label;
     b.addEventListener('click', () => {
@@ -561,6 +624,20 @@ dash.draw('programs-table', (el) => {
       td.append(bar);
       if (over) { const o = document.createElement('span'); o.className = 'bp-over'; o.textContent = '›'; o.setAttribute('aria-label', 'past the 100% scale'); td.append(o); }
     }
+    // Every year, on the program's own scale from zero; a hollow dot marks an estimate.
+    const tdt = tr.insertCell(); tdt.className = 'bp-trend';
+    const pts = ysAsc.map((yr) => ({ yr, v: r[m + '_' + yr] }));
+    const vals = pts.map((q) => q.v).filter((v) => v != null);
+    const TW = 96, TH = 22;
+    const tx = d3.scalePoint().domain(ysAsc).range([4, TW - 4]);
+    const ty = d3.scaleLinear().domain([Math.min(0, d3.min(vals) ?? 0), Math.max(0, d3.max(vals) ?? 0)]).range([TH - 2, 4]);
+    const tsv = d3.select(tdt).append('svg').attr('width', TW).attr('height', TH).attr('aria-hidden', 'true');
+    tsv.append('line').attr('x1', 0).attr('x2', TW).attr('y1', ty(0)).attr('y2', ty(0)).style('stroke', 'var(--cds-chart-axis)');
+    tsv.append('path').datum(pts).attr('d', d3.line().defined((q) => q.v != null).x((q) => tx(q.yr)).y((q) => ty(q.v)))
+      .style('fill', 'none').style('stroke', dash.colors[0]).style('stroke-width', 1.5).style('stroke-linejoin', 'round');
+    const lq = pts.at(-1);
+    if (lq.v != null) tsv.append('circle').attr('cx', tx(lq.yr)).attr('cy', ty(lq.v)).attr('r', 2.5)
+      .style('fill', estYears.has(lq.yr) ? 'var(--color-panel)' : dash.colors[0]).style('stroke', dash.colors[0]).style('stroke-width', 1.5);
     if (open) {
       const dr = tb.insertRow(); dr.className = 'bp-detail';
       const dc = dr.insertCell(); dc.colSpan = cols.length;
@@ -1040,125 +1117,217 @@ dash.draw('prog-count', (el) => {
 </script>
 
 <script>
-// How programs have changed: one small chart per program.
-(function () {
-  const SORTS = [
-    ['size', 'Largest'],
-    ['dollar', 'Largest $ change'],
-    ['up', 'Fastest growth'],
-    ['down', 'Largest % decline'],
-  ];
-  const SHOW = 12;
-  const st = window.bp.ptrend = window.bp.ptrend || { sort: 'size', all: false };
-
-  // Per resident: real dollars divided by the population the statement used for that year.
-  function popByYear() {
-    const s = dash.data('statement'), m = new Map();
-    if (s.status !== 'ok') return m;
-    for (const r of s.data) if (r.line_id === 'Operating|Revenues|' && r.real_per_resident) m.set(r.year, r.real / r.real_per_resident);
-    return m;
-  }
-
-  function series(p, ys, m, pop) {
-    return ys.map((y) => {
-      const v = m === 'nominal' ? p['nominal_' + y] : m === 'real' ? p['real_' + y] : (pop.get(y) ? p['real_' + y] / pop.get(y) : null);
-      return { year: y, v };
+// Revenue sources in the latest year, on one shared scale.
+dash.draw('rev-mix', (el) => {
+  const s = dash.data('statement'); el.replaceChildren();
+  if (s.status === 'error') { el.textContent = 'This chart couldn\u2019t load its data.'; return; }
+  if (s.status !== 'ok') return;
+  const m = window.bp.measure, y = window.bp.lastYear();
+  const tot = s.data.find((r) => r.line_id === 'Operating|Revenues|' && r.year === y);
+  const rs = s.data.filter((r) => r.year === y && r.section === 'Operating' && r.item === 'Revenues' && r.level === 'group' && r[m])
+    .sort((a, b) => b[m] - a[m]);
+  const big = d3.max(rs, (r) => r[m]) || 1, BW = 200;
+  const est = tot.estimated_real && m !== 'nominal' ? ' est.' : '';
+  const tip = sparkTip();
+  const head = document.createElement('div'); head.className = 'bp-mix bp-wtotal';
+  head.append(Object.assign(document.createElement('span'), { textContent: 'Revenues, ' + y }), document.createElement('span'),
+    Object.assign(document.createElement('span'), { className: 'bp-wamt', textContent: window.bp.fmt(tot[m], m) + est }),
+    Object.assign(document.createElement('span'), { className: 'bp-share', textContent: 'Share' }));
+  el.append(head);
+  rs.forEach((r) => {
+    const row = document.createElement('div'); row.className = 'bp-mix';
+    const a = document.createElement('span'); a.textContent = r.label;
+    const notes = (r.caveats || '').split(';').filter(Boolean);
+    notes.forEach((x) => { const n = document.createElement('a'); n.href = '#note-' + x; n.textContent = x; n.className = 'bp-sm-notes'; a.append(' ', n); });
+    const bw = document.createElement('span');
+    const svg = d3.select(bw).append('svg').attr('viewBox', '0 0 ' + BW + ' 14').attr('preserveAspectRatio', 'none')
+      .attr('width', '100%').attr('height', 14).attr('aria-hidden', 'true');
+    svg.append('rect').attr('x', 0).attr('y', 2).attr('height', 10).attr('width', Math.max(1.5, BW * r[m] / big)).attr('rx', 2).style('fill', dash.colors[0]);
+    const v = document.createElement('span'); v.className = 'bp-wamt'; v.textContent = window.bp.fmt(r[m], m);
+    v.setAttribute('data-source', 'statement'); v.setAttribute('data-field', m);
+    v.setAttribute('data-where', 'line_id=' + window.bp.enc(r.line_id) + '&year=' + y);
+    const sh = document.createElement('span'); sh.className = 'bp-share'; sh.textContent = d3.format('.0%')(r[m] / tot[m]);
+    row.append(a, bw, v, sh);
+    row.setAttribute('aria-label', r.label + ': ' + window.bp.fmt(r[m], m) + ', ' + d3.format('.1%')(r[m] / tot[m]) + ' of revenues');
+    row.addEventListener('pointermove', (ev) => {
+      tip.replaceChildren();
+      const b = document.createElement('b'); b.textContent = r.label;
+      tip.append(b, document.createElement('br'), window.bp.fmt(r[m], m) + ', ' + d3.format('.1%')(r[m] / tot[m]) + ' of revenues');
+      tip.hidden = false;
+      tip.style.left = Math.min(ev.clientX + 12, innerWidth - tip.offsetWidth - 8) + 'px';
+      tip.style.top = (ev.clientY - tip.offsetHeight - 10) + 'px';
     });
-  }
+    row.addEventListener('pointerleave', () => { tip.hidden = true; });
+    el.append(row);
+  });
+  const n = document.createElement('p'); n.className = 'bp-muted'; n.style.margin = 'var(--cds-gap-sm) 0 0';
+  n.textContent = (m === 'nominal' ? 'As budgeted.' : m === 'real' ? 'After inflation.' : 'Per resident, after inflation.') + ' Shares are of all revenue from outside the City in ' + y + '.';
+  el.append(n);
+});
+</script>
 
-  dash.draw('ptrend-sort', (el) => {
+<script>
+// Where the surplus goes: a waterfall from the operating surplus through each transfer to nothing left.
+(function () {
+  const SKIP = new Set(['Net reserves', 'Net internal transfers']);
+  const FROM = 'Contributions from reserves';  // money drawn back into the operating budget
+  const years = () => { const s = dash.data('statement'); return s.status === 'ok' ? [...new Set(s.data.map((r) => r.year))].sort() : []; };
+  const year = () => window.bp.surYear ?? years().at(-1);
+
+  dash.draw('sur-years', (el) => {
     el.replaceChildren();
-    SORTS.forEach(([k, t]) => {
-      const b = document.createElement('button'); b.type = 'button'; b.textContent = t;
-      b.setAttribute('aria-pressed', String(st.sort === k));
-      b.addEventListener('click', () => { st.sort = k; dash.draw('ptrend-sort'); dash.draw('ptrend-grid'); el.querySelector('[aria-pressed="true"]')?.focus(); });
+    years().forEach((y) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = y;
+      b.setAttribute('aria-pressed', String(y === year()));
+      b.addEventListener('click', () => { window.bp.surYear = y; ['sur-years', 'sur-wf', 'sur-flow'].forEach((n) => dash.draw(n)); el.querySelector('[aria-pressed="true"]')?.focus(); });
       el.append(b);
     });
   });
 
-  dash.draw('ptrend-more', (el) => {
-    const p = dash.data('programs');
-    if (p.status !== 'ok' || p.data.length <= SHOW) { el.hidden = true; return; }
-    el.hidden = false;
-    el.textContent = st.all ? 'Show the first ' + SHOW : 'Show all ' + p.data.length + ' programs';
-    el.setAttribute('aria-expanded', String(st.all));
-    el.onclick = () => { st.all = !st.all; dash.draw('ptrend-more'); dash.draw('ptrend-grid'); };
+  const view = () => window.bp.surView || 'waterfall';
+  dash.draw('sur-view', (el) => {
+    el.replaceChildren();
+    [['waterfall', 'Step by step'], ['flow', 'As a flow']].forEach(([k, t]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = t;
+      b.setAttribute('aria-pressed', String(view() === k));
+      b.addEventListener('click', () => { window.bp.surView = k; ['sur-view', 'sur-wf', 'sur-flow'].forEach((n) => dash.draw(n)); el.querySelector('[aria-pressed="true"]')?.focus(); });
+      el.append(b);
+    });
   });
 
-  dash.draw('ptrend-grid', (el) => {
-    const p = dash.data('programs'); el.replaceChildren();
-    if (p.status === 'error') { el.textContent = 'These charts couldn\u2019t load their data.'; return; }
-    if (p.status !== 'ok') return;
-    el.classList.remove('dash-skeleton');
-    const m = window.bp.measure, pop = popByYear();
-    const ys = Object.keys(p.data[0]).filter((k) => k.startsWith('nominal_')).map((k) => +k.slice(8)).sort((a, b) => a - b);
-    const s = dash.data('statement');
-    const est = new Set(m === 'nominal' || s.status !== 'ok' ? [] : s.data.filter((d) => d.estimated_real).map((d) => d.year));
-    const items = p.data.map((r) => {
-      const ser = series(r, ys, m, pop), a = ser[0].v, b = ser.at(-1).v;
-      return { r, ser, a, b, d: b - a, pct: a > 0 ? (b / a - 1) * 100 : null };
+  // Sources (the surplus and anything drawn back in) pool into one total, which splits into the uses.
+  // The pool is there because the budget doesn't say which source pays for which use.
+  dash.draw('sur-flow', (el) => {
+    el.hidden = view() !== 'flow';
+    const s = dash.data('statement'); el.replaceChildren();
+    if (el.hidden) return;
+    el.classList.add('bp-flow');
+    if (s.status === 'error') { el.textContent = 'This chart couldn\u2019t load its data.'; return; }
+    if (s.status !== 'ok') return;
+    const m = window.bp.measure, y = year(), fmt = (v) => window.bp.fmt(v, m);
+    const sur = s.data.find((r) => r.line_id === 'Operating|Operating surplus|' && r.year === y);
+    const steps = s.data.filter((r) => r.year === y && r.section === 'Internal transfers' && r.level === 'item' && !SKIP.has(r.item) && Math.round(r[m]) !== 0)
+      .sort((a, b) => a.position - b.position)
+      .map((r) => ({ r, d: r.item === FROM ? r[m] : -r[m] }));
+    const srcs = [{ label: 'Operating surplus', v: sur[m], r: sur }].concat(steps.filter((q) => q.d > 0).map((q) => ({ label: q.r.label, v: q.d, r: q.r })));
+    const uses = steps.filter((q) => q.d < 0).map((q) => ({ label: q.r.label, v: -q.d, r: q.r }));
+    const inT = d3.sum(srcs, (q) => q.v), outT = d3.sum(uses, (q) => q.v);
+    if (sur[m] <= 0 || Math.abs(inT - outT) > 0.005 * inT) {
+      el.textContent = 'This year\u2019s transfers can\u2019t be drawn as a flow. The step-by-step view shows them.'; return;
+    }
+    const W = Math.max(300, el.clientWidth - 2 * (parseFloat(getComputedStyle(el).paddingLeft) || 16));
+    const narrow = W < 520, LW = narrow ? 84 : 150, NW = 10, GAP = 10, top = 22, CH = narrow ? 13 : 22;
+    const wrap = (t) => { const lines = []; let cur = ''; t.split(' ').forEach((w) => { if ((cur + ' ' + w).trim().length > CH && cur) { lines.push(cur); cur = w; } else cur = (cur + ' ' + w).trim(); }); lines.push(cur); return lines; };
+    // Each node gets at least the room its label needs, so small sources don't overlap; flows stay to scale.
+    const k = (narrow ? 200 : 190) / inT;
+    [...srcs, ...uses].forEach((q) => { q.lines = wrap(q.label); q.slot = Math.max(q.v * k, 12 * q.lines.length + 14); });
+    const colH = (list) => d3.sum(list, (q) => q.slot) + GAP * (list.length - 1);
+    const H = top + Math.max(colH(srcs), colH(uses), inT * k) + 4;
+    const x0 = LW, x1 = W / 2 - NW / 2, x2 = W - LW - NW;
+    const stack = (list, x) => { let yy = top + ((H - top) - colH(list)) / 2; list.forEach((q) => { q.x = x; q.h = Math.max(1, q.v * k); q.y = yy + (q.slot - q.h) / 2; yy += q.slot + GAP; }); };
+    stack(srcs, x0); stack(uses, x2);
+    const pool = { x: x1, y: top + ((H - top) - inT * k) / 2, h: inT * k };
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img')
+      .attr('aria-label', 'Where the surplus goes, ' + y + ': ' + srcs.map((q) => q.label + ' ' + fmt(q.v)).join(', ') + ' make ' + fmt(inT) +
+        ', which goes to ' + uses.map((q) => q.label + ' ' + fmt(q.v)).join(', ') + '.');
+    const ribbon = (ax, ay, ah, bx, by, bh) => {
+      const mx = (ax + bx) / 2;
+      return 'M' + ax + ',' + ay + 'C' + mx + ',' + ay + ' ' + mx + ',' + by + ' ' + bx + ',' + by +
+        'L' + bx + ',' + (by + bh) + 'C' + mx + ',' + (by + bh) + ' ' + mx + ',' + (ay + ah) + ' ' + ax + ',' + (ay + ah) + 'Z';
+    };
+    const tip = sparkTip();
+    const links = svg.append('g');
+    const link = (q, d, say) => {
+      const p = links.append('path').attr('class', 'bp-link').attr('d', d)
+        .style('fill', dash.colors[0]).style('fill-opacity', 0.28);
+      p.on('pointermove', (ev) => {
+        links.selectAll('path').style('fill-opacity', 0.12); p.style('fill-opacity', 0.5);
+        tip.replaceChildren(); const b = document.createElement('b'); b.textContent = q.label; tip.append(b, document.createElement('br'), say);
+        tip.hidden = false;
+        tip.style.left = Math.min(ev.clientX + 12, innerWidth - tip.offsetWidth - 8) + 'px';
+        tip.style.top = (ev.clientY - tip.offsetHeight - 10) + 'px';
+      }).on('pointerleave', () => { tip.hidden = true; links.selectAll('path').style('fill-opacity', 0.28); });
+    };
+    let py = pool.y;
+    srcs.forEach((q) => { const h = q.v * k; link(q, ribbon(q.x + NW, q.y, h, pool.x, py, h), fmt(q.v) + ' into the ' + fmt(inT) + ' directed'); py += h; });
+    py = pool.y;
+    uses.forEach((q) => { const h = q.v * k; link(q, ribbon(pool.x + NW, py, h, q.x, q.y, h), fmt(q.v) + ', ' + d3.format('.0%')(q.v / inT) + ' of the ' + fmt(inT) + ' directed'); py += h; });
+    const node = (q, fill) => svg.append('rect').attr('x', q.x).attr('y', q.y).attr('width', NW).attr('height', q.h).attr('rx', 2).style('fill', fill);
+    srcs.forEach((q, i) => node(q, i === 0 ? 'var(--color-fg)' : dash.colors[0]));
+    uses.forEach((q) => node(q, dash.colors[0]));
+    node(pool, 'var(--color-fg-muted)');
+    const label = (q, right) => {
+      const t = svg.append('text').attr('x', right ? q.x + NW + 6 : q.x - 6).attr('y', q.y + q.h / 2 - 2).attr('text-anchor', right ? 'start' : 'end');
+      const lines = q.lines;
+      t.attr('y', q.y + q.h / 2 - 6 * lines.length + 4);
+      lines.forEach((l, i) => t.append('tspan').attr('x', right ? q.x + NW + 6 : q.x - 6).attr('dy', i ? 12 : 0).text(l));
+      t.append('tspan').attr('class', 'bp-fl-v').attr('x', right ? q.x + NW + 6 : q.x - 6).attr('dy', 13).text(fmt(q.v));
+    };
+    srcs.forEach((q) => label(q, false)); uses.forEach((q) => label(q, true));
+    svg.append('text').attr('x', pool.x + NW / 2).attr('y', pool.y - 8).attr('text-anchor', 'middle').text((narrow ? '' : 'Directed by Council, ') + fmt(inT));
+    const nt = document.createElement('p'); nt.className = 'bp-muted'; nt.style.margin = 'var(--cds-gap-sm) 0 0';
+    nt.textContent = (m === 'nominal' ? 'As budgeted.' : m === 'real' ? 'After inflation.' : 'Per resident, after inflation.') +
+      ' The surplus and the money drawn back from reserves are pooled in the middle: the budget doesn\u2019t say which of them pays for which use.';
+    el.append(nt);
+  });
+
+  dash.draw('sur-wf', (el) => {
+    el.hidden = view() !== 'waterfall';
+    const s = dash.data('statement'); el.replaceChildren();
+    if (el.hidden) return;
+    if (s.status === 'error') { el.textContent = 'This chart couldn\u2019t load its data.'; return; }
+    if (s.status !== 'ok') return;
+    const m = window.bp.measure, y = year(), fmt = (v) => window.bp.fmt(v, m);
+    const signed = (v) => (v > 0 ? '+' : '') + fmt(v);
+    const sur = s.data.find((r) => r.line_id === 'Operating|Operating surplus|' && r.year === y);
+    // Each step's effect on what is left: uses take money away, draws from reserves add it back.
+    const steps = s.data.filter((r) => r.year === y && r.section === 'Internal transfers' && r.level === 'item' && !SKIP.has(r.item) && Math.round(r[m]) !== 0)
+      .sort((a, b) => a.position - b.position)
+      .map((r) => ({ r, d: r.item === FROM ? r[m] : -r[m] }));
+    let run = sur[m];
+    const bars = [{ label: 'Operating surplus', a: 0, b: run, total: true, r: sur }];
+    steps.forEach((st) => { bars.push({ label: st.r.label, a: run, b: run + st.d, d: st.d, r: st.r }); run += st.d; });
+    const left = run;
+    bars.push({ label: 'Left over', a: 0, b: left, total: true });
+    const lo = Math.min(0, d3.min(bars, (b) => Math.min(b.a, b.b))), hi = d3.max(bars, (b) => Math.max(b.a, b.b));
+    const BW = 200, x = d3.scaleLinear().domain([lo, hi]).range([0, BW]);
+    const est = sur.estimated_real && m !== 'nominal' ? ' est.' : '';
+    const tip = sparkTip();
+    bars.forEach((b, i) => {
+      const row = document.createElement('div'); row.className = 'bp-grow' + (b.total ? ' bp-wtotal' : '');
+      if (i === bars.length - 1) row.style.borderTop = '1px solid var(--color-border-line)';
+      const a = document.createElement('span'); a.textContent = b.label;
+      ((b.r && b.r.caveats) || '').split(';').filter(Boolean).forEach((x) => { const n = document.createElement('a'); n.href = '#note-' + x; n.textContent = x; n.className = 'bp-sm-notes'; a.append(' ', n); });
+      const bw = document.createElement('span');
+      const svg = d3.select(bw).append('svg').attr('viewBox', '0 0 ' + BW + ' 16').attr('preserveAspectRatio', 'none')
+        .attr('width', '100%').attr('height', 16).attr('aria-hidden', 'true');
+      svg.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', 0).attr('y2', 16).style('stroke', 'var(--cds-chart-axis)').attr('vector-effect', 'non-scaling-stroke');
+      // A thin guide from the previous step's end.
+      if (i > 0) svg.append('line').attr('x1', x(b.a)).attr('x2', x(b.a)).attr('y1', 0).attr('y2', 3).style('stroke', 'var(--cds-chart-reference)').attr('vector-effect', 'non-scaling-stroke');
+      const w = Math.max(1.5, Math.abs(x(b.b) - x(b.a)));
+      svg.append('rect').attr('x', Math.min(x(b.a), x(b.b))).attr('width', w).attr('y', 3).attr('height', 10).attr('rx', 2)
+        .style('fill', b.total ? 'var(--color-fg)' : dash.colors[0]);
+      const c = document.createElement('span'); c.className = 'bp-wamt';
+      c.textContent = b.total ? fmt(i > 0 && Math.abs(b.b) <= 0.005 * Math.abs(sur[m]) ? 0 : b.b) + (i === 0 ? est : '') : signed(b.d);
+      if (b.r) { c.setAttribute('data-source', 'statement'); c.setAttribute('data-field', m); c.setAttribute('data-where', 'line_id=' + window.bp.enc(b.r.line_id) + '&year=' + y); }
+      row.append(a, bw, c);
+      const say = b.total ? b.label + ': ' + c.textContent : b.label + ': ' + fmt(Math.abs(b.d)) + (b.d < 0 ? ' taken from' : ' added to') + ' the surplus';
+      row.setAttribute('aria-label', say);
+      row.addEventListener('pointermove', (ev) => {
+        tip.replaceChildren(); const t = document.createElement('b'); t.textContent = b.label; tip.append(t, document.createElement('br'),
+          b.total ? c.textContent : fmt(b.a) + ' \u2192 ' + fmt(b.b) + ' left');
+        tip.hidden = false;
+        tip.style.left = Math.min(ev.clientX + 12, innerWidth - tip.offsetWidth - 8) + 'px';
+        tip.style.top = (ev.clientY - tip.offsetHeight - 10) + 'px';
+      });
+      row.addEventListener('pointerleave', () => { tip.hidden = true; });
+      el.append(row);
     });
-    const key = { size: (x) => -x.b, dollar: (x) => -Math.abs(x.d), up: (x) => -(x.pct ?? -Infinity), down: (x) => (x.pct ?? Infinity) }[st.sort];
-    items.sort((x, y) => key(x) - key(y));
-    const fmtv = (v) => window.bp.fmt(v, m);
-    (st.all ? items : items.slice(0, SHOW)).forEach((it) => {
-      const c = document.createElement('div'); c.className = 'bp-card'; c.tabIndex = 0; c.setAttribute('role', 'button');
-      const name = it.r.program;
-      c.setAttribute('aria-label', name + ', ' + window.bp.measureLabel[m] + ': ' + it.ser.map((q) => q.year + ' ' + fmtv(q.v)).join('; ') + '. Open in the table.');
-      const head = document.createElement('div'); head.className = 'bp-sm-head';
-      const t = document.createElement('p'); t.className = 'bp-sm-title'; t.textContent = name; t.title = name;
-      head.append(t);
-      const v = document.createElement('p'); v.className = 'bp-sm-value';
-      v.textContent = fmtv(it.b) + (est.has(ys.at(-1)) ? ' est.' : '');
-      v.setAttribute('data-source', 'programs'); v.setAttribute('data-field', (m === 'nominal' ? 'nominal_' : 'real_') + ys.at(-1));
-      v.setAttribute('data-where', 'program=' + window.bp.enc(name));
-      const ch = document.createElement('p'); ch.className = 'bp-sm-change';
-      ch.textContent = (it.pct != null ? window.bp.pct(it.pct) + ', ' : '') + (it.d > 0 ? '+' : '') + fmtv(it.d) + ' from ' + ys[0] + ' to ' + ys.at(-1);
-      c.append(head, v, ch);
-      el.append(c);
-
-      const W = Math.max(160, c.clientWidth - 2 * parseFloat(getComputedStyle(c).paddingLeft || 16));
-      const H = 80, mt = 8, mb = 18;
-      const x = d3.scalePoint().domain(ys).range([10, W - 10]);
-      const vals = it.ser.map((q) => q.v).filter((q) => q != null);
-      const y = d3.scaleLinear().domain([Math.min(0, d3.min(vals)), Math.max(0, d3.max(vals))]).nice(3).range([H - mb, mt]);
-      const svg = d3.select(c).append('svg').attr('width', W).attr('height', H).attr('aria-hidden', 'true');
-      svg.append('line').attr('x1', 0).attr('x2', W).attr('y1', y(0)).attr('y2', y(0)).style('stroke', 'var(--cds-chart-axis)');
-      svg.append('path').datum(it.ser).attr('d', d3.line().defined((q) => q.v != null).x((q) => x(q.year)).y((q) => y(q.v)))
-        .style('fill', 'none').style('stroke', dash.colors[0]).style('stroke-width', 2);
-      svg.selectAll('circle').data(it.ser.filter((q) => q.v != null)).join('circle')
-        .attr('cx', (q) => x(q.year)).attr('cy', (q) => y(q.v)).attr('r', 3)
-        .style('fill', (q) => est.has(q.year) ? 'var(--color-panel)' : dash.colors[0]).style('stroke', dash.colors[0]).style('stroke-width', 1.5);
-      [ys[0], ys.at(-1)].forEach((yr, i) => svg.append('text').attr('x', x(yr)).attr('y', H - 4).attr('text-anchor', i ? 'end' : 'start').text(yr));
-
-      // Hover: nearest year.
-      const tip = document.createElement('div'); tip.className = 'bp-tip'; tip.hidden = true; c.append(tip);
-      const hl = svg.append('line').attr('y1', mt).attr('y2', H - mb).style('stroke', 'var(--cds-chart-reference)').style('display', 'none');
-      svg.append('rect').attr('width', W).attr('height', H).style('fill', 'transparent')
-        .on('pointermove', (ev) => {
-          const [px] = d3.pointer(ev);
-          const q = it.ser.reduce((a, b) => Math.abs(x(b.year) - px) < Math.abs(x(a.year) - px) ? b : a);
-          hl.attr('x1', x(q.year)).attr('x2', x(q.year)).style('display', null);
-          tip.replaceChildren();
-          const yb = document.createElement('b'); yb.textContent = q.year + ': ';
-          tip.append(yb, fmtv(q.v) + (est.has(q.year) ? ' (estimate)' : ''));
-          tip.hidden = false;
-          const left = Math.min(Math.max(0, svg.node().offsetLeft + x(q.year) - tip.offsetWidth / 2), c.clientWidth - tip.offsetWidth);
-          tip.style.left = left + 'px'; tip.style.top = (svg.node().offsetTop - tip.offsetHeight - 4 + y(q.v ?? 0)) + 'px';
-        })
-        .on('pointerleave', () => { tip.hidden = true; hl.style('display', 'none'); });
-
-      // Open this program's detail in the table.
-      const open = () => {
-        window.bp.progOpen.add(name);
-        dash.draw('programs-table');
-        const btn = [...document.querySelectorAll('#programs .bp-disc')].find((b) => b.textContent === name);
-        btn?.closest('tr').scrollIntoView({ block: 'start', behavior: 'smooth' });
-        btn?.focus({ preventScroll: true });
-      };
-      c.addEventListener('click', open);
-      c.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open(); } });
-    });
+    const n = document.createElement('p'); n.className = 'bp-muted'; n.style.margin = 'var(--cds-gap-sm) 0 0';
+    n.textContent = (m === 'nominal' ? 'As budgeted.' : m === 'real' ? 'After inflation.' : 'Per resident, after inflation.') +
+      ' Bars to the left are money the surplus pays for; bars to the right are money drawn back from reserves.' +
+      (Math.abs(left) > 0.005 * Math.abs(sur[m]) ? ' The steps don\u2019t add up to the surplus this year; the difference is shown as left over.' : '');
+    el.append(n);
   });
 })();
 </script>
