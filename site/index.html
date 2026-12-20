@@ -131,6 +131,11 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 .bp-grow.bp-gsoft { color: var(--color-fg-muted); }
 .bp-growth-card { max-width: 52rem; }
 @media (max-width: 30rem) { .bp-grow { grid-template-columns: minmax(0, 1fr) 3.5rem 4.5rem; } }
+.bp-ptrend .bp-card { cursor: pointer; }
+.bp-ptrend .bp-card:hover, .bp-ptrend .bp-card:focus-visible { border-color: var(--cds-chart-reference); outline: none; }
+.bp-ptrend .bp-sm-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bp-more { font: inherit; font-size: var(--cds-font-size-caption); margin-top: var(--cds-gap-md); padding: var(--cds-pad-xs) var(--cds-pad-md); border: 1px solid var(--color-border-line); background: var(--color-panel); color: var(--color-fg); border-radius: 999px; cursor: pointer; }
+.bp-more:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
 .bp-notes { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--cds-gap-sm); }
 .bp-notes li { border-left: 3px solid var(--color-border-line); padding-left: var(--cds-pad-sm); max-width: 48rem; line-height: 1.5; }
 .bp-notes .bp-pending { border-left-color: var(--color-warn); }
@@ -198,6 +203,14 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
     <div class="bp-controls" role="group" aria-label="Year" data-draw="walk-years" data-source="walk"></div>
     <div class="bp-walk" data-draw="walk" data-source="walk" id="walk-panels" data-embeddable></div>
     <p class="bp-muted" data-draw="walk-foot" data-source="walk"></p>
+  </section>
+
+  <section id="program-trends">
+    <h2>How programs have changed</h2>
+    <p class="bp-muted">Expenses of each program in every year shown, leaving out charges between divisions. Each chart has its own scale, starting at zero, so compare shapes across charts and sizes within one. Only programs named the same in every year are here (note H03). Select a chart to open that program in the table below.</p>
+    <div class="bp-controls" role="group" aria-label="Order programs by" data-draw="ptrend-sort" data-source="programs"></div>
+    <div class="bp-grid bp-ptrend" data-draw="ptrend-grid" data-source="programs" id="program-trends-grid" data-embeddable></div>
+    <button type="button" class="bp-more" data-draw="ptrend-more" data-source="programs"></button>
   </section>
 
   <section id="programs">
@@ -310,7 +323,7 @@ document.querySelectorAll('#measure button').forEach((btn) => {
     window.bp.measure = btn.getAttribute('data-measure');
     document.querySelectorAll('#measure button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
     ['tile-rev', 'tile-exp', 'tile-sur', 'tile-rev-change', 'tile-exp-change', 'tile-sur-change',
-     'grid-revenues', 'grid-expenses', 'grid-transfers', 'programs-table', 'growth-sentence', 'growth-chart'].forEach((n) => dash.draw(n));
+     'grid-revenues', 'grid-expenses', 'grid-transfers', 'programs-table', 'growth-sentence', 'growth-chart', 'ptrend-grid'].forEach((n) => dash.draw(n));
   });
 });
 </script>
@@ -1022,6 +1035,130 @@ dash.draw('prog-count', (el) => {
       if (ids.length) { n.append(' Notes on this line: '); ids.forEach((x, i) => { if (i) n.append(', '); const a = document.createElement('a'); a.href = '#note-' + x; a.textContent = x; n.append(a); }); n.append('.'); }
       el.append(n);
     }
+  });
+})();
+</script>
+
+<script>
+// How programs have changed: one small chart per program.
+(function () {
+  const SORTS = [
+    ['size', 'Largest'],
+    ['dollar', 'Largest $ change'],
+    ['up', 'Fastest growth'],
+    ['down', 'Largest % decline'],
+  ];
+  const SHOW = 12;
+  const st = window.bp.ptrend = window.bp.ptrend || { sort: 'size', all: false };
+
+  // Per resident: real dollars divided by the population the statement used for that year.
+  function popByYear() {
+    const s = dash.data('statement'), m = new Map();
+    if (s.status !== 'ok') return m;
+    for (const r of s.data) if (r.line_id === 'Operating|Revenues|' && r.real_per_resident) m.set(r.year, r.real / r.real_per_resident);
+    return m;
+  }
+
+  function series(p, ys, m, pop) {
+    return ys.map((y) => {
+      const v = m === 'nominal' ? p['nominal_' + y] : m === 'real' ? p['real_' + y] : (pop.get(y) ? p['real_' + y] / pop.get(y) : null);
+      return { year: y, v };
+    });
+  }
+
+  dash.draw('ptrend-sort', (el) => {
+    el.replaceChildren();
+    SORTS.forEach(([k, t]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = t;
+      b.setAttribute('aria-pressed', String(st.sort === k));
+      b.addEventListener('click', () => { st.sort = k; dash.draw('ptrend-sort'); dash.draw('ptrend-grid'); el.querySelector('[aria-pressed="true"]')?.focus(); });
+      el.append(b);
+    });
+  });
+
+  dash.draw('ptrend-more', (el) => {
+    const p = dash.data('programs');
+    if (p.status !== 'ok' || p.data.length <= SHOW) { el.hidden = true; return; }
+    el.hidden = false;
+    el.textContent = st.all ? 'Show the first ' + SHOW : 'Show all ' + p.data.length + ' programs';
+    el.setAttribute('aria-expanded', String(st.all));
+    el.onclick = () => { st.all = !st.all; dash.draw('ptrend-more'); dash.draw('ptrend-grid'); };
+  });
+
+  dash.draw('ptrend-grid', (el) => {
+    const p = dash.data('programs'); el.replaceChildren();
+    if (p.status === 'error') { el.textContent = 'These charts couldn\u2019t load their data.'; return; }
+    if (p.status !== 'ok') return;
+    el.classList.remove('dash-skeleton');
+    const m = window.bp.measure, pop = popByYear();
+    const ys = Object.keys(p.data[0]).filter((k) => k.startsWith('nominal_')).map((k) => +k.slice(8)).sort((a, b) => a - b);
+    const s = dash.data('statement');
+    const est = new Set(m === 'nominal' || s.status !== 'ok' ? [] : s.data.filter((d) => d.estimated_real).map((d) => d.year));
+    const items = p.data.map((r) => {
+      const ser = series(r, ys, m, pop), a = ser[0].v, b = ser.at(-1).v;
+      return { r, ser, a, b, d: b - a, pct: a > 0 ? (b / a - 1) * 100 : null };
+    });
+    const key = { size: (x) => -x.b, dollar: (x) => -Math.abs(x.d), up: (x) => -(x.pct ?? -Infinity), down: (x) => (x.pct ?? Infinity) }[st.sort];
+    items.sort((x, y) => key(x) - key(y));
+    const fmtv = (v) => window.bp.fmt(v, m);
+    (st.all ? items : items.slice(0, SHOW)).forEach((it) => {
+      const c = document.createElement('div'); c.className = 'bp-card'; c.tabIndex = 0; c.setAttribute('role', 'button');
+      const name = it.r.program;
+      c.setAttribute('aria-label', name + ', ' + window.bp.measureLabel[m] + ': ' + it.ser.map((q) => q.year + ' ' + fmtv(q.v)).join('; ') + '. Open in the table.');
+      const head = document.createElement('div'); head.className = 'bp-sm-head';
+      const t = document.createElement('p'); t.className = 'bp-sm-title'; t.textContent = name; t.title = name;
+      head.append(t);
+      const v = document.createElement('p'); v.className = 'bp-sm-value';
+      v.textContent = fmtv(it.b) + (est.has(ys.at(-1)) ? ' est.' : '');
+      v.setAttribute('data-source', 'programs'); v.setAttribute('data-field', (m === 'nominal' ? 'nominal_' : 'real_') + ys.at(-1));
+      v.setAttribute('data-where', 'program=' + window.bp.enc(name));
+      const ch = document.createElement('p'); ch.className = 'bp-sm-change';
+      ch.textContent = (it.pct != null ? window.bp.pct(it.pct) + ', ' : '') + (it.d > 0 ? '+' : '') + fmtv(it.d) + ' from ' + ys[0] + ' to ' + ys.at(-1);
+      c.append(head, v, ch);
+      el.append(c);
+
+      const W = Math.max(160, c.clientWidth - 2 * parseFloat(getComputedStyle(c).paddingLeft || 16));
+      const H = 80, mt = 8, mb = 18;
+      const x = d3.scalePoint().domain(ys).range([10, W - 10]);
+      const vals = it.ser.map((q) => q.v).filter((q) => q != null);
+      const y = d3.scaleLinear().domain([Math.min(0, d3.min(vals)), Math.max(0, d3.max(vals))]).nice(3).range([H - mb, mt]);
+      const svg = d3.select(c).append('svg').attr('width', W).attr('height', H).attr('aria-hidden', 'true');
+      svg.append('line').attr('x1', 0).attr('x2', W).attr('y1', y(0)).attr('y2', y(0)).style('stroke', 'var(--cds-chart-axis)');
+      svg.append('path').datum(it.ser).attr('d', d3.line().defined((q) => q.v != null).x((q) => x(q.year)).y((q) => y(q.v)))
+        .style('fill', 'none').style('stroke', dash.colors[0]).style('stroke-width', 2);
+      svg.selectAll('circle').data(it.ser.filter((q) => q.v != null)).join('circle')
+        .attr('cx', (q) => x(q.year)).attr('cy', (q) => y(q.v)).attr('r', 3)
+        .style('fill', (q) => est.has(q.year) ? 'var(--color-panel)' : dash.colors[0]).style('stroke', dash.colors[0]).style('stroke-width', 1.5);
+      [ys[0], ys.at(-1)].forEach((yr, i) => svg.append('text').attr('x', x(yr)).attr('y', H - 4).attr('text-anchor', i ? 'end' : 'start').text(yr));
+
+      // Hover: nearest year.
+      const tip = document.createElement('div'); tip.className = 'bp-tip'; tip.hidden = true; c.append(tip);
+      const hl = svg.append('line').attr('y1', mt).attr('y2', H - mb).style('stroke', 'var(--cds-chart-reference)').style('display', 'none');
+      svg.append('rect').attr('width', W).attr('height', H).style('fill', 'transparent')
+        .on('pointermove', (ev) => {
+          const [px] = d3.pointer(ev);
+          const q = it.ser.reduce((a, b) => Math.abs(x(b.year) - px) < Math.abs(x(a.year) - px) ? b : a);
+          hl.attr('x1', x(q.year)).attr('x2', x(q.year)).style('display', null);
+          tip.replaceChildren();
+          const yb = document.createElement('b'); yb.textContent = q.year + ': ';
+          tip.append(yb, fmtv(q.v) + (est.has(q.year) ? ' (estimate)' : ''));
+          tip.hidden = false;
+          const left = Math.min(Math.max(0, svg.node().offsetLeft + x(q.year) - tip.offsetWidth / 2), c.clientWidth - tip.offsetWidth);
+          tip.style.left = left + 'px'; tip.style.top = (svg.node().offsetTop - tip.offsetHeight - 4 + y(q.v ?? 0)) + 'px';
+        })
+        .on('pointerleave', () => { tip.hidden = true; hl.style('display', 'none'); });
+
+      // Open this program's detail in the table.
+      const open = () => {
+        window.bp.progOpen.add(name);
+        dash.draw('programs-table');
+        const btn = [...document.querySelectorAll('#programs .bp-disc')].find((b) => b.textContent === name);
+        btn?.closest('tr').scrollIntoView({ block: 'start', behavior: 'smooth' });
+        btn?.focus({ preventScroll: true });
+      };
+      c.addEventListener('click', open);
+      c.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open(); } });
+    });
   });
 })();
 </script>

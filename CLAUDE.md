@@ -50,6 +50,9 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
   "Drawn from reserves".
 - The series color is the dataviz reference palette's slot 1: `#257de0` on light and `#338ced` on dark.
   Both are validated, and an earlier custom teal failed the check.
+- "How programs have changed": one small chart per matched program (own scale from zero), sortable, 12 shown
+  then "Show all". It reads `programs.json`; per resident divides real dollars by the population the statement
+  used. Selecting a chart opens that program's detail row in the table.
 - Program table: columns sort (names A to Z first, numbers largest first). Selecting a program opens a detail row
   from `data/program_detail.json`: expenses by upstream's group, the program's own revenues, and expenses by the
   City's service names (not matched across years). It sums to the table's totals. Only caveats with a
