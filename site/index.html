@@ -71,6 +71,8 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 .bp-flow svg { display: block; overflow: visible; }
 .bp-flow .bp-link { cursor: default; transition: fill-opacity .1s; }
 .bp-flow svg tspan.bp-fl-v { fill: var(--color-fg); font-weight: var(--cds-font-weight-medium); font-variant-numeric: tabular-nums; }
+.bp-finding:empty { display: none; }
+#programs .bp-finding { margin-top: var(--cds-gap-md); }
 .bp-subhead { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); text-transform: uppercase; letter-spacing: .04em; margin: var(--cds-gap-lg) 0 var(--cds-gap-sm); font-weight: 400; }
 .bp-controls { display: flex; flex-wrap: wrap; gap: var(--cds-gap-xs); margin: var(--cds-gap-md) 0; }
 .bp-controls button { font: inherit; font-size: var(--cds-font-size-caption); padding: var(--cds-pad-xs) var(--cds-pad-md); border: 1px solid var(--color-border-line); background: var(--color-panel); color: var(--color-fg); border-radius: 999px; cursor: pointer; }
@@ -209,6 +211,7 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 
   <section id="revenues">
     <h2>Where the money comes from</h2>
+    <p class="bp-lede bp-finding" data-draw="find-revenue" data-source="statement"></p>
     <p class="bp-muted">Revenue from outside the City, by source. The bars share one scale, so they show how big each source is.</p>
     <div class="bp-card bp-mix-card" data-draw="rev-mix" data-source="statement" id="revenues-mix" data-embeddable></div>
     <h3 class="bp-subhead">Each source over time</h3>
@@ -224,6 +227,7 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 
   <section id="surplus">
     <h2>Where the surplus goes</h2>
+    <p class="bp-lede bp-finding" data-draw="find-reserves" data-source="statement"></p>
     <p class="bp-muted">The operating surplus isn't money left over. Council directs it to reserves and capital projects, and to repaying debt, net of what it draws back from reserves. Start from the surplus and follow each step: nothing is left at the end.</p>
     <div class="bp-sur-pick">
       <div class="bp-controls" role="group" aria-label="Year" data-draw="sur-years" data-source="statement"></div>
@@ -249,6 +253,7 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
     <div class="bp-table-wrap" id="programs-table-wrap" data-embeddable>
       <table data-draw="programs-table" data-source="programs" data-row-key="program" aria-label="Expenses by program"></table>
     </div>
+    <p class="bp-lede bp-finding" data-draw="find-ttc" data-source="program_detail" data-where="program=Toronto%20Transit%20Commission%20-%20Conventional"></p>
   </section>
 
   <section id="growth">
@@ -1374,6 +1379,79 @@ dash.draw('rev-mix', (el) => {
       ' Bars to the left are money the surplus pays for; bars to the right are money drawn back from reserves.' +
       (Math.abs(left) > 0.005 * Math.abs(sur[m]) ? ' The steps don\u2019t add up to the surplus this year; the difference is shown as left over.' : '');
     el.append(n);
+  });
+})();
+</script>
+<script>
+// Findings: one or two sentences per section, worked out from the data so years and amounts follow it.
+// Each says which measure it uses, so the amounts toggle doesn't change them. Notes are linked where a
+// line carries one. A finding is left out (empty) when the data it needs isn't there.
+(function () {
+  const fmt = window.bp.fmt;
+  const note = (ids) => ids.filter(Boolean).map((id) => '<a href="#notes">' + id + '</a>').join(', ');
+  const ids = (rs) => [...new Set(rs.flatMap((r) => (r.caveats || '').split(';')).filter(Boolean))];
+  const est = (r, m) => (r.estimated_real && m !== 'nominal' ? ' est.' : '');
+  const line = (st, id) => st.filter((d) => d.line_id === id).sort((a, b) => a.year - b.year);
+  const absPct = (a, b) => d3.format(',.1f')(Math.abs(b / a - 1) * 100) + '%';
+  const set = (el, html) => { el.innerHTML = html; el.classList.remove('dash-skeleton'); };
+
+  dash.draw('find-revenue', (el) => {
+    const s = dash.data('statement'); if (s.status !== 'ok') return set(el, '');
+    const rev = line(s.data, 'Operating|Revenues|'), tax = line(s.data, 'Operating|Revenues|Property tax');
+    const cov = line(s.data, 'Operating|Revenues|Expected COVID-19 support');
+    if (rev.length < 2 || tax.length < 2) return set(el, '');
+    const m = 'real_per_resident', f = rev[0], l = rev.at(-1);
+    const lo = d3.least(rev, (r) => r[m]), hi = d3.greatest(rev, (r) => r[m]);
+    const tf = tax[0], tl = tax.at(-1), tlo = d3.least(tax, (r) => r[m]);
+    let h = 'After inflation, revenue per resident was ' + fmt(f[m], m) + ' in ' + f.year + ' and ' + fmt(l[m], m) + est(l, m) +
+      ' in ' + l.year + ', and stayed between ' + fmt(lo[m], m) + ' (' + lo.year + ') and ' + fmt(hi[m], m) + ' (' + hi.year + ') in every year. ';
+    h += 'Property tax per resident, after inflation, ';
+    h += (tlo.year !== tf.year && tlo.year !== tl.year)
+      ? 'fell from ' + fmt(tf[m], m) + ' in ' + tf.year + ' to ' + fmt(tlo[m], m) + ' in ' + tlo.year + ', then rose to ' + fmt(tl[m], m) + est(tl, m) + ' in ' + tl.year +
+        ', ' + absPct(tf[m], tl[m]) + (tl[m] >= tf[m] ? ' above ' : ' below ') + tf.year + '.'
+      : 'went from ' + fmt(tf[m], m) + ' in ' + tf.year + ' to ' + fmt(tl[m], m) + est(tl, m) + ' in ' + tl.year + '.';
+    if (cov.length) h += ' Revenue in ' + cov[0].year + (cov.length > 1 ? ' to ' + cov.at(-1).year : '') +
+      ' includes COVID-19 support the City expected, not all of which arrived' + (ids(cov).length ? ' (' + note(ids(cov)) + ')' : '') + '.';
+    if (l.estimated_real) h += ' Amounts marked est. use the latest published price index and population.';
+    set(el, h);
+  });
+
+  dash.draw('find-reserves', (el) => {
+    const s = dash.data('statement'); if (s.status !== 'ok') return set(el, '');
+    const from = line(s.data, 'Internal transfers|Contributions from reserves|');
+    const into = line(s.data, 'Internal transfers|Contributions to reserves|');
+    const net = line(s.data, 'Internal transfers|Net reserves|');
+    if (from.length < 2) return set(el, '');
+    const m = 'nominal', f = from[0], l = from.at(-1);
+    let h = 'Budgeted draws from reserves went from ' + fmt(f[m], m) + ' in ' + f.year + ' to ' + fmt(l[m], m) + ' in ' + l.year + '.';
+    const out = net.filter((r) => r.nominal < 0);
+    if (out.length) {
+      const last = out.at(-1);
+      h += ' In ' + (out.length === 1 ? last.year : out.map((r) => r.year).join(', ')) + ' the City plans to take out more than it puts in' +
+        (out.length === 1 ? ', by ' + fmt(-last[m], m) : '') + ', the ' + (out.length === 1 ? 'only year' : 'only years') + ' from ' + net[0].year + ' to ' + net.at(-1).year + ' when it does.';
+    }
+    const c = ids(into.filter((r) => (r.caveats || '').length));
+    if (c.length) {
+      const yrs = into.filter((r) => r.caveats).map((r) => r.year);
+      h += ' Up to ' + d3.max(yrs) + ', Toronto Water\u2019s and Solid Waste\u2019s surplus is counted as put into reserves; after that it is counted as paid to capital, so compare “Put into reserves” across those years with care (' + note(c) + ').';
+    }
+    set(el, h + ' Amounts as budgeted.');
+  });
+
+  dash.draw('find-ttc', (el) => {
+    const d = dash.data('program_detail'); if (d.status !== 'ok') return set(el, '');
+    const P = 'Toronto Transit Commission - Conventional';
+    const rs = (label) => d.data.filter((r) => r.program === P && r.kind === 'revenue' && r.label === label).sort((a, b) => a.year - b.year);
+    const fees = rs('User fees and licences'), prov = rs('Provincial support');
+    if (fees.length < 2) return set(el, '');
+    const f = fees[0], l = fees.at(-1);
+    let h = 'TTC fares and other user fees were ' + fmt(f.nominal) + ' in ' + f.year + ' and ' + fmt(l.nominal) + ' in ' + l.year + ' as budgeted, ' +
+      absPct(f.real, l.real) + (l.real >= f.real ? ' more' : ' less') + ' after inflation.';
+    const lo = d3.least(fees, (r) => r.nominal);
+    if (lo.year !== f.year && lo.year !== l.year) h += ' They fell to ' + fmt(lo.nominal) + ' in ' + lo.year + '.';
+    if (prov.length && prov[0].year > f.year) h += ' Provincial support to the TTC appears from ' + prov[0].year + ': ' + fmt(prov[0].nominal) +
+      (prov.length > 1 ? ' that year and ' + fmt(prov.at(-1).nominal) + ' in ' + prov.at(-1).year : '') + '.';
+    set(el, h + ' Select the TTC in the table for its other revenues.');
   });
 })();
 </script>
