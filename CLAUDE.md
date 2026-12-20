@@ -82,7 +82,8 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
    2019 row in `year-status.csv`. The page will add 2019 on its own once upstream lists its spreadsheet.
 2. Upstream's "all-years update" will settle H04 (the "from current" rows) and may settle H05 and H08. Watch its
    agenda, then delete the rows.
-3. Bump the workflow's actions off Node 20 (GitHub deprecation warning): checkout, setup-python, upload-pages-artifact.
+3. Workflow actions are on Node 24 majors (checkout v7, setup-python v7, upload-pages-artifact v5, deploy-pages v5).
+   upload-pages-artifact v4+ skips hidden files; `out/site` has none, so keep it that way.
 4. Built: the walk from the City's published totals (`data/walk.json`) and "What drove the change"
    (`data/growth.json`: each Revenues/Expenses group line by program, with unmatched programs summed into one row).
    The build fails if either doesn't tie to the statement. The unmatched bar is large (about $0.7B of 2020→2026
