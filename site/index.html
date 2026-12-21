@@ -434,6 +434,23 @@ document.querySelectorAll('#measure button').forEach((btn) => {
       const l = rs.at(-1), est = l.estimated_real && m !== 'nominal';
       g.append('circle').attr('cx', x(l.year)).attr('cy', y(l[m])).attr('r', 3.5)
         .style('fill', est ? 'var(--color-panel)' : dash.colors[0]).style('stroke', dash.colors[0]).style('stroke-width', 2);
+      // Hover: the nearest year's value, the same readout as the program table's trend column.
+      const dot = g.append('circle').attr('r', 3.5).style('fill', dash.colors[0])
+        .style('stroke', 'var(--color-bg)').style('stroke-width', 1.5).style('display', 'none');
+      const tip = sparkTip();
+      g.append('rect').attr('width', W).attr('height', H).style('fill', 'transparent')
+        .on('pointermove', (ev) => {
+          const [px] = d3.pointer(ev);
+          const r = rs.reduce((a, b) => Math.abs(x(b.year) - px) < Math.abs(x(a.year) - px) ? b : a);
+          dot.attr('cx', x(r.year)).attr('cy', y(r[m])).style('display', null);
+          tip.replaceChildren();
+          const b = document.createElement('b'); b.textContent = r.year + ': ';
+          tip.append(b, window.bp.fmt(r[m], m) + (r.estimated_real && m !== 'nominal' ? ' est.' : ''));
+          tip.hidden = false;
+          tip.style.left = Math.min(ev.clientX + 12, innerWidth - tip.offsetWidth - 8) + 'px';
+          tip.style.top = (ev.clientY - tip.offsetHeight - 10) + 'px';
+        })
+        .on('pointerleave', () => { tip.hidden = true; dot.style('display', 'none'); });
     });
   }
 })();
