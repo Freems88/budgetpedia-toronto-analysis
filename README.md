@@ -82,6 +82,7 @@ registry/          hand-kept tables (judgements, not code)
   year-status.csv        review status the code can't see
   caveats.csv            known problems → which years/lines they touch
   program-crosswalk.csv  APPROVED program mappings only (empty to start)
+  expense-parts.csv      plain labels for what each kind of expense buys (latest year)
   pending-decisions.csv  what upstream hasn't settled, and how the page treats it meanwhile
 ```
 

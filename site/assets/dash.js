@@ -9,6 +9,7 @@ window.dash = (function () {
     walk: 'data/walk.json',
     growth: 'data/growth.json',
     reserves: 'data/reserves.json',
+    latest: 'data/latest.json',
     notes: 'data/notes.json',
   };
   const state = {};

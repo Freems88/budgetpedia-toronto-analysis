@@ -3,7 +3,8 @@
 - Years: those with a published spreadsheet upstream (readiness level 'published').
 - Statement lines: all of them, each with its caveat ids. Lines touched by a pending
   decision are shown with a note; whole years held back by one are left out.
-- Programs: only names identical in every page year, until the crosswalk is approved.
+- Programs across years: only names identical in every page year, until the crosswalk is approved.
+  The latest year on its own lists every program (latest.json).
 
 Each file is JSON {rows, meta}: meta names the upstream commit and carries this module's
 own text, so a reader can see how every number was made.
@@ -192,6 +193,59 @@ def _reserves(repo: Path, years: list[int], nrows: pd.DataFrame, st: pd.DataFram
     }
 
 
+REST = "Everything else"
+
+
+def _latest(nrows: pd.DataFrame, year: int, st: pd.DataFrame, base: int, manifest: dict) -> dict:
+    """The latest year only, every program: each Revenues and Expenses line by program, and for the
+    expense lines also by what the money buys. One year needs no name matching, so nothing is left out.
+
+    `part` is a plain label from registry/expense-parts.csv for the City's own labels (the first rule
+    that matches a row wins); the rest of the line is 'Everything else'. Lines with no rules have an
+    empty part. The parts of every line add up to the statement (checked here).
+    """
+    r = nrows[(nrows["year"] == year) & nrows["adj_type"].isin(["expense", "revenue"])
+              & (nrows["group"] != "Internal charges")].copy()
+    r["item"] = r["adj_type"].map({"expense": "Expenses", "revenue": "Revenues"})
+    r["corporate"] = r["service"].str.strip() == funds.CORPORATE
+    rules = pd.read_csv(config.REGISTRY / "expense-parts.csv", dtype=str, keep_default_na=False, encoding="utf-8")
+    r["part"] = ""
+    r.loc[(r["item"] == "Expenses") & r["group"].isin(rules["group"]), "part"] = REST
+    for x in rules.itertuples():
+        hit = (r["item"] == "Expenses") & (r["group"] == x.group) & (r["part"] == REST) & (r[x.column].str.strip() == x.match)
+        if not hit.any():
+            print(f"expense-parts.csv: no {year} rows in {x.group} have {x.column} '{x.match}'.")
+        r.loc[hit, "part"] = x.label
+    notes = {(x.group, x.label): x.note for x in rules.itertuples() if x.note}
+
+    s = st[st["year"] == year]
+    want = s[s["level"] == "group"].set_index(["item", "group"])["value"]
+    got = r.groupby(["item", "group"])["value"].sum()
+    for k in want.index:
+        if k[0] in ("Expenses", "Revenues") and k[1] != "Internal charges" \
+                and abs(got.get(k, 0) - want[k]) > config.CENTS_TOLERANCE * 10:
+            raise WalkError(f"latest: {year} {k} by program is {got.get(k, 0):,.2f}, the statement says {want[k]:,.2f}.")
+    cpi, pop = s["cpi"].iloc[0], s["population"].iloc[0]
+    cb = st.loc[st["year"] == base, "cpi"].iloc[0]
+    est = bool(s["cpi_basis"].str.startswith("ESTIMATE").any() or s["population_basis"].str.startswith("ESTIMATE").any())
+    g = r.groupby(["item", "group", "part", "program_canonical", "corporate"])["value"].sum().reset_index()
+    rows = []
+    for x in g.itertuples():
+        real = x.value * cb / cpi
+        rows.append({"year": year, "item": x.item, "group": x.group, "part": x.part, "program": x.program_canonical,
+                     "corporate": bool(x.corporate), "nominal": _num(x.value), "real": _num(real),
+                     "real_per_resident": _num(real / pop, 4), "estimated_real": est,
+                     "note": notes.get((x.group, x.part), "")})
+    return {
+        "rows": rows,
+        "meta": _meta(manifest, "output/{year}.normalized-budget.csv; output/{year}.statement.csv")
+                + [{"label": "Year", "value": f"{year} only. Programs as that year's file names them, all of them."},
+                   {"label": "Lines", "value": "Statement group lines under Revenues and Expenses, except Internal charges. The parts add up to each statement line (checked at build)."},
+                   {"label": "Parts", "value": "Plain labels for the City's category, sub-category and commitment item, from registry/expense-parts.csv. Upstream's groups are unchanged."},
+                   {"label": "City-wide accounts", "value": "corporate = the City's service column says 'Corporate Accounts'."}],
+    }
+
+
 def build(repo: Path, out: Path, manifest: dict) -> Path:
     years, _ = readiness.eligible_years(repo, "published")
     st = statement_trends.build(repo, years)
@@ -259,8 +313,9 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
 
     # Program detail: the same rows as the table, broken down by upstream's own groups and the
     # City's service names. Sums only; no row is re-sorted. Internal charges stay out, as in the table.
+    # Programs in the comparison table have every year; the others have the latest year only.
     shown = set(by_prog.index)
-    pr = nrows[nrows["program_canonical"].isin(shown)]
+    pr = nrows[nrows["program_canonical"].isin(shown) | (nrows["year"] == last)]
     parts = []
     e = pr[(pr["adj_type"] == "expense") & (pr["group"] != "Internal charges")]
     parts.append(e.groupby(["program_canonical", "year", "group"])["value"].sum().reset_index()
@@ -299,11 +354,13 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
                    {"label": "Revenues", "value": "adj_type = revenue, by upstream's group column: the program's own revenues. Property tax and other general revenue are not assigned to programs."},
                    {"label": "Services", "value": "The same expenses by the City's service column, as named in each year; names are not matched across years."},
                    {"label": "Reserves", "value": "adj_category 'Contributions from reserves' and 'Contributions to reserves' booked in the program, both shown positive (kind = reserve)."},
+                   {"label": "Years", "value": f"Every year for programs whose name is the same in all of them; {last} only for the others."},
                    {"label": "Left out", "value": "Other internal transfers (adj_type = transfer), such as debt principal and money to capital."}],
     }
     walk = _walk(repo, years, st, manifest)
     growth = _growth(nrows, set(by_prog.index), years, st, cpi, base, manifest)
     reserves = _reserves(repo, years, nrows, st, base, manifest)
+    latest = _latest(nrows, last, st, base, manifest)
 
     page_years = set(years)
     notes = []
@@ -323,6 +380,6 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
 
     d = out / "page"
     d.mkdir(parents=True, exist_ok=True)
-    for name, doc in (("statement", statement_doc()), ("programs", programs), ("program_detail", detail), ("walk", walk), ("growth", growth), ("reserves", reserves), ("notes", notes_doc)):
+    for name, doc in (("statement", statement_doc()), ("programs", programs), ("program_detail", detail), ("walk", walk), ("growth", growth), ("reserves", reserves), ("latest", latest), ("notes", notes_doc)):
         (d / f"{name}.json").write_text(json.dumps(doc, indent=1, allow_nan=False), encoding="utf-8")
     return d

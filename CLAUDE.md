@@ -39,6 +39,7 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
 | `caveats.csv` | Known limits (K ids), matched to years and statement lines. `pending` links a K to the H item that replaces it on the page. Rows with no years and no matches are global. | When upstream records a new data problem that touches a statement line. |
 | `year-status.csv` | Review status the code can't see. "Published" comes automatically from upstream's `revisions.csv`. | When upstream reviews a year. |
 | `reconciliation-steps.csv` | A plain label for each of upstream's reconciliation step ids (C01, J04 …), so steps with one purpose show as one bar in the walk. Amounts and reasons are upstream's. | When upstream adds a step id: the build prints it and shows it as "Other" until it has a label. |
+| `expense-parts.csv` | Plain labels for the City's own labels inside Direct service costs, Outsourcing and Grants and transfers, for the latest year. The first rule that matches a row wins, and the rest is "Everything else". `note` shows when a part is opened. | When the build prints that a rule matched no rows (the City renamed a label), or "Everything else" gets large. |
 | `reserve-funds.csv` | Reserve funds that upstream's page gives in a sentence, not a table. Each has a quote, and is dropped when the quote leaves upstream's page. | When upstream traces a corporate draw in prose. |
 | `program-crosswalk.csv` | Approved program-name matches only (empty so far). Candidates are in `out/program-crosswalk.proposed.csv`. | Only with matches upstream has made. |
 
@@ -75,6 +76,12 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
   and printed in the build log. Never match funds ourselves from the City's PDFs. The rest shows as "Not traced to a fund".
   In `reserves.json`, kind `fund` rows are parts of kind `program` rows: never sum the two together.
 - The program detail also has a Reserves table (drawn / put in).
+- Latest year only, from `data/latest.json` (every program, checked against the statement at build): "Which programs it goes to"
+  (federal, provincial, user fees), "What's inside each kind" (parts of the three large expense groups, each opening to its
+  programs), and the program table's default "All programs" view. One year needs no name matching, so nothing waits on H03.
+  Don't extend these across years: the City's labels and program names change. City-wide accounts are listed but tagged.
+- The program table's "Change since" view is the older one, with only the programs named the same in every year. In
+  `program_detail.json` those have every year, and all other programs have the latest year only.
 - Program table has a trend column (every year, own scale from zero). It replaced the separate grid of program
   charts, which listed the same programs again.
 - Program table: columns sort (names A to Z first, numbers largest first). Selecting a program opens a detail row

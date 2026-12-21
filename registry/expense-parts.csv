@@ -1,0 +1,38 @@
+group,column,match,label,note
+Direct service costs,commitment_item,Contra-Cap-S&B,Less: staff costs charged to capital projects,"Staff who work on building projects are paid from the operating budget, which then charges their cost to the separate capital budget."
+Direct service costs,sub_category,Vacancy Adjustments,Less: savings expected from unfilled jobs,"The City lowers salary budgets because some jobs will be vacant during the year. That this is what the label means is Budgetpedia's reading."
+Direct service costs,category,Salaries,Salaries,Before the two deductions shown separately in this list.
+Direct service costs,category,Benefits,Benefits,
+Direct service costs,sub_category,Energy,Energy and fuel,
+Direct service costs,category,Materials & Supplies,Other materials and supplies,
+Direct service costs,sub_category,Insurance,Insurance,
+Direct service costs,sub_category,Rentals,Rentals,Some rented space is used for programs rather than staff.
+Direct service costs,category,Equipment,Equipment,
+Outsourcing,commitment_item,Day Care Services,Child care,
+Outsourcing,commitment_item,Other Expenses,Labelled only “Other Expenses”,"The City's file gives these rows no other description, so what they buy isn't known."
+Outsourcing,commitment_item,Contr Srv - General,Contracts labelled only “General”,
+Outsourcing,commitment_item,Welfar Per Diem Cost,Shelter and housing per diems,These look like payments to operators for each person housed. Counting them as outsourcing rather than grants is Budgetpedia's judgement.
+Outsourcing,commitment_item,Motel/Hotel Rent Chg,Hotel rooms for people who need housing,Counting this as outsourcing rather than grants is Budgetpedia's judgement.
+Outsourcing,commitment_item,C. Srv- Sanding/Salt,Snow and ice clearing,
+Outsourcing,commitment_item,C. Srv -S.Walk Ploug,Snow and ice clearing,
+Outsourcing,commitment_item,C. Srv -Road Plough,Snow and ice clearing,
+Outsourcing,commitment_item,"Transfer, Haul &Stor","Waste collection, hauling and disposal",
+Outsourcing,commitment_item,Contr Srv-Waste Disp,"Waste collection, hauling and disposal",
+Outsourcing,commitment_item,Con. Serv. - Garbage,"Waste collection, hauling and disposal",
+Outsourcing,commitment_item,Con. Serv. - Sso,"Waste collection, hauling and disposal",
+Outsourcing,commitment_item,Con. Serv. - Yardwas,"Waste collection, hauling and disposal",
+Outsourcing,commitment_item,Cloud Computing Cost,Cloud computing and software maintenance,
+Outsourcing,commitment_item,Comp Software Main,Cloud computing and software maintenance,
+Outsourcing,commitment_item,Prop Assessment Serv,Property assessment,
+Outsourcing,sub_category,Professtional & Consulting,Professional and consulting services,
+Outsourcing,sub_category,Zero Based Consulting,Professional and consulting services,
+Grants and transfers,commitment_item,Subsidies-Nonprofits,Subsidies to nonprofits,
+Grants and transfers,commitment_item,Shelter Supplement,Social assistance: shelter,
+Grants and transfers,commitment_item,Basic Needs,Social assistance: basic needs,
+Grants and transfers,commitment_item,Special Diets,Social assistance: special diets,
+Grants and transfers,commitment_item,Grants,Grants,
+Grants and transfers,commitment_item,Other Assistance,Other assistance,
+Grants and transfers,commitment_item,Trns-Local Bds & Agc,Transfers to local boards and agencies,
+Grants and transfers,commitment_item,TIEGs,Tax increment grants to developers,"Grants based on the added property tax from the developers' projects."
+Grants and transfers,commitment_item,Household Stabilizat,Household stabilization,
+Grants and transfers,commitment_item,Income Credits,Less: “Income Credits”,"A negative amount that the City's file doesn't explain."

@@ -84,6 +84,8 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 .bp-acct > summary::-webkit-details-marker { display: none; }
 .bp-acct > summary:focus-visible { outline: 2px solid var(--color-fg); outline-offset: -2px; }
 .bp-acct > summary .bp-wlabel::before { content: '\25B8'; display: inline-block; width: 1em; color: var(--color-fg-muted); transition: transform .15s; }
+.bp-acct > summary .bp-wlabel { padding-left: 1em; text-indent: -1em; }
+.bp-acct > summary .bp-wlabel::before { text-indent: 0; }
 .bp-acct[open] > summary .bp-wlabel::before { transform: rotate(90deg); }
 /* Only the labels are indented, so the fund bars keep the scale of the bars above them. */
 .bp-acct-body { margin-bottom: var(--cds-gap-sm); }
@@ -138,6 +140,9 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 .bp td.bp-trend svg { display: block; }
 .bp tr.bp-prog-row { cursor: pointer; }
 .bp tr.bp-prog-row:hover, .bp tr.bp-prog-row:focus-within, .bp tr.bp-prog-row.bp-open { background: var(--color-border-line); }
+.bp td.bp-allshare { text-align: left; white-space: nowrap; }
+.bp tr.bp-alltotal td { font-weight: var(--cds-font-weight-medium); border-bottom: 0; }
+.bp-detail table.bp-one { min-width: 24rem; }
 .bp-disc { font: inherit; background: none; border: 0; color: var(--color-fg); padding: 0; cursor: pointer; text-align: left; }
 .bp-disc::before { content: '\25B8'; display: inline-block; width: 1em; color: var(--color-fg-muted); transition: transform .15s; }
 .bp-disc[aria-expanded="true"]::before { transform: rotate(90deg); }
@@ -245,6 +250,10 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
     <p class="bp-lede bp-finding" data-draw="find-revenue" data-source="statement"></p>
     <p class="bp-muted">Revenue from outside the City, by source. The bars share one scale, so they show how big each source is.</p>
     <div class="bp-card bp-mix-card" data-draw="rev-mix" data-source="statement" id="revenues-mix" data-embeddable></div>
+    <h3 class="bp-subhead">Which programs it goes to</h3>
+    <p class="bp-lede bp-finding" data-draw="find-money" data-source="latest program_detail"></p>
+    <p class="bp-muted">Money from other governments and user fees, by the program that budgets it in <span data-draw="last-year">—</span>. Each source has its own scale.</p>
+    <div data-draw="money-to" data-source="latest" id="revenues-programs" data-embeddable></div>
     <h3 class="bp-subhead">Each source over time</h3>
     <p class="bp-muted">Each chart has its own scale, starting at zero, so compare shapes across charts and sizes within one.</p>
     <div class="bp-grid" data-draw="grid-revenues" data-source="statement line_change" id="revenues-grid" data-embeddable></div>
@@ -254,6 +263,9 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
     <h2>What it pays for</h2>
     <p class="bp-muted">Expenses by kind. Charges between City divisions cancel out to about zero and aren't drawn. Offsets are recoveries and discounts that lower expenses.</p>
     <div class="bp-grid" data-draw="grid-expenses" data-source="statement line_change" id="expenses-grid" data-embeddable></div>
+    <h3 class="bp-subhead">What’s inside each kind, <span data-draw="last-year">—</span></h3>
+    <p class="bp-muted">The three largest kinds, split by the City’s own labels in plainer words. Each has its own scale. Select a part to see which programs spend it. Only the latest year is shown, because the City’s labels change between years.</p>
+    <div data-draw="exp-inside" data-source="latest" id="expenses-inside" data-embeddable></div>
   </section>
 
   <section id="surplus">
@@ -283,7 +295,9 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 
   <section id="programs">
     <h2>Expenses by program</h2>
-    <p class="bp-muted">Only programs whose name is the same in every year are shown, <span data-draw="prog-count">—</span> in all. Renamed and reorganized programs are left out until the matches between years are reviewed (note H03). Expenses here leave out charges between divisions. The trend column draws every year on the program's own scale, starting at zero. Select a program to see what it spends on, its own revenues and its services; select a column heading to sort.</p>
+    <p class="bp-muted">Expenses here leave out charges between divisions. Select a program to see what it spends on, its own revenues and its services; select a column heading to sort.</p>
+    <div class="bp-controls" role="group" aria-label="Programs to show" data-draw="prog-view" data-source="programs"></div>
+    <p class="bp-muted" data-draw="prog-intro" data-source="programs latest"></p>
     <div class="bp-table-wrap" id="programs-table-wrap" data-embeddable>
       <table data-draw="programs-table" data-source="programs" data-row-key="program" aria-label="Expenses by program"></table>
     </div>
@@ -407,7 +421,7 @@ document.querySelectorAll('#measure button').forEach((btn) => {
     document.querySelectorAll('#measure button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
     ['tile-rev', 'tile-exp', 'tile-sur', 'tile-rev-change', 'tile-exp-change', 'tile-sur-change',
      'tile-rev-spark', 'tile-exp-spark', 'tile-sur-spark', 'rev-mix', 'sur-wf', 'sur-flow', 'res-time', 'sur-who',
-     'grid-revenues', 'grid-expenses', 'grid-transfers', 'programs-table', 'growth-sentence', 'growth-chart'].forEach((n) => dash.draw(n));
+     'grid-revenues', 'grid-expenses', 'grid-transfers', 'programs-table', 'money-to', 'exp-inside', 'growth-sentence', 'growth-chart'].forEach((n) => dash.draw(n));
   });
 });
 </script>
@@ -606,6 +620,7 @@ window.bp.progOpen = window.bp.progOpen || new Set();
 dash.draw('programs-table', (el) => {
   const p = dash.data('programs'), c = dash.data('program_change'), pd = dash.data('program_detail');
   el.replaceChildren();
+  if (window.bp.progView !== 'since') return allPrograms(el);
   if (p.status === 'error') { const cap = document.createElement('caption'); cap.textContent = 'This table couldn\u2019t load its data.'; el.append(cap); return; }
   if (p.status !== 'ok') return;
   const m = window.bp.measure === 'nominal' ? 'nominal' : 'real';
@@ -752,6 +767,7 @@ function progDetail(cell, program, m, ys) {
   if (d.status !== 'ok') { cell.textContent = d.status === 'error' ? 'The detail couldn\u2019t load.' : 'Loading\u2026'; return; }
   const rows = d.data.filter((r) => r.program === program);
   const y0 = ys[0], y1 = ys[ys.length - 1];
+  const one = ys.length === 1;  // a program that can't be followed across years: its latest year only
   const fmt = (v) => window.bp.fmt(v, 'nominal');
   const lines = (kind) => d3.groups(rows.filter((r) => r.kind === kind), (r) => r.label)
     .map(([label, rs]) => ({ label, by: new Map(rs.map((r) => [r.year, r])) }));
@@ -763,11 +779,12 @@ function progDetail(cell, program, m, ys) {
 
   const sum = document.createElement('p'); sum.className = 'bp-detail-sum';
   const share = (r, e) => e > 0 ? d3.format('.0%')(Math.max(0, r) / e) : '—';
-  sum.textContent = 'In ' + y1 + ', ' + program + ' budgeted ' + fmt(E1) + ' of expenses' + (m === 'real' ? ' after inflation' : '') + '. ' +
+  if (!exp.length) sum.textContent = program + ' has no expenses in ' + y1 + '. It holds ' + fmt(R1) + ' of revenue' + (m === 'real' ? ' after inflation' : '') + '.';
+  else sum.textContent = 'In ' + y1 + ', ' + program + ' budgeted ' + fmt(E1) + ' of expenses' + (m === 'real' ? ' after inflation' : '') + '. ' +
     (R1 <= 0 ? 'It budgeted no revenues of its own, so all of it is paid from property tax and the City\u2019s other general revenues, which aren\u2019t assigned to programs, or from reserves.'
-      : R1 >= E1 ? 'Its own revenues, ' + fmt(R1) + ', are more than its expenses (' + share(R0, E0) + ' of them in ' + y0 + ').'
-      : 'Its own revenues, ' + fmt(R1) + ', cover ' + share(R1, E1) + ' of that (' + share(R0, E0) + ' in ' + y0 +
-        '). The rest is paid from property tax and the City\u2019s other general revenues, which aren\u2019t assigned to programs, or from reserves.');
+      : R1 >= E1 ? 'Its own revenues, ' + fmt(R1) + ', are more than its expenses' + (one ? '.' : ' (' + share(R0, E0) + ' of them in ' + y0 + ').')
+      : 'Its own revenues, ' + fmt(R1) + ', cover ' + share(R1, E1) + ' of that' + (one ? '' : ' (' + share(R0, E0) + ' in ' + y0 + ')') +
+        '. The rest is paid from property tax and the City\u2019s other general revenues, which aren\u2019t assigned to programs, or from reserves.');
   const pnotes = [...new Set(rows.flatMap((r) => (r.caveats || '').split(';').filter(Boolean)))];
   if (pnotes.length) {
     sum.append(' See note ');
@@ -776,23 +793,24 @@ function progDetail(cell, program, m, ys) {
   }
   cell.append(sum);
 
-  section(cell, 'What it spends on', exp, true, 'Total expenses');
+  if (exp.length) section(cell, 'What it spends on', exp, true, 'Total expenses');
   if (rev.length) section(cell, 'Its own revenues', rev, false, 'Total own revenues');
-  else { const h = document.createElement('h4'); h.textContent = 'Its own revenues'; const n = document.createElement('p'); n.className = 'bp-muted'; n.textContent = 'None budgeted in these years.'; cell.append(h, n); }
+  else { const h = document.createElement('h4'); h.textContent = 'Its own revenues'; const n = document.createElement('p'); n.className = 'bp-muted'; n.textContent = 'None budgeted' + (one ? '.' : ' in these years.'); cell.append(h, n); }
   const res = lines('reserve').sort((a, b) => (a.label < b.label ? -1 : 1));
   if (res.length) section(cell, 'Reserves', res, false, null);
-  section(cell, 'By service', svc, true, null);
+  if (svc.length) section(cell, 'By service', svc, true, null);
   const n = document.createElement('p'); n.className = 'bp-muted';
-  n.textContent = 'Groups are Budgetpedia\u2019s. Services are named as the City lists them each year; a renamed service shows as two lines, each with years left blank. Reserves are money the program puts into or draws from the City\u2019s reserves; they aren\u2019t in its expenses or revenues. Charges between divisions are left out. Notes that cover a whole statement line are listed under What isn\u2019t settled yet.';
+  n.textContent = (one ? 'Only ' + y1 + ' is shown, because this program\u2019s name isn\u2019t the same in every year. ' : '') + 'Groups are Budgetpedia\u2019s. Services are named as the City lists them' + (one ? '' : ' each year; a renamed service shows as two lines, each with years left blank') + '. Reserves are money the program puts into or draws from the City\u2019s reserves; they aren\u2019t in its expenses or revenues. Charges between divisions are left out. Notes that cover a whole statement line are listed under What isn\u2019t settled yet.';
   cell.append(n);
 
   function section(parent, title, ls, withShare, totalLabel) {
     const h = document.createElement('h4'); h.textContent = title; parent.append(h);
     const wrap = document.createElement('div'); wrap.style.overflowX = 'auto';
     const t = document.createElement('table');
+    if (one) t.className = 'bp-one';
     t.setAttribute('aria-label', program + ': ' + title.toLowerCase() + ', ' + (m === 'nominal' ? 'as budgeted' : 'after inflation'));
     const hr = t.createTHead().insertRow();
-    ['', String(y0), String(y1), 'Change, $', withShare ? 'Share of ' + y1 : null, ys.length + ' years'].filter((x) => x !== null)
+    (one ? ['', String(y1), withShare ? 'Share' : null] : ['', String(y0), String(y1), 'Change, $', withShare ? 'Share of ' + y1 : null, ys.length + ' years']).filter((x) => x !== null)
       .forEach((x) => { const th = document.createElement('th'); th.textContent = x; hr.append(th); });
     const tb = t.createTBody();
     const T1 = total(ls, y1);
@@ -802,20 +820,21 @@ function progDetail(cell, program, m, ys) {
       const tr = tb.insertRow();
       tr.insertCell().textContent = l.label;
       const v0 = l.by.get(y0)?.[m], v1 = l.by.get(y1)?.[m];
-      tr.insertCell().textContent = v0 != null ? fmt(v0) : '—';
+      if (!one) tr.insertCell().textContent = v0 != null ? fmt(v0) : '—';
       tr.insertCell().textContent = v1 != null ? fmt(v1) : '—';
-      tr.insertCell().textContent = v0 != null && v1 != null ? ((v1 - v0) > 0 ? '+' : '') + fmt(v1 - v0) : '—';
+      if (!one) tr.insertCell().textContent = v0 != null && v1 != null ? ((v1 - v0) > 0 ? '+' : '') + fmt(v1 - v0) : '—';
       if (withShare) tr.insertCell().textContent = v1 != null && T1 > 0 ? d3.format('.1%')(v1 / T1) : '—';
-      spark(tr.insertCell(), l, ext);
+      if (!one) spark(tr.insertCell(), l, ext);
     });
     if (totalLabel && ls.length > 1) {
       const tr = tb.insertRow(); tr.className = 'bp-total';
       tr.insertCell().textContent = totalLabel;
       const a = total(ls, y0), b = total(ls, y1);
-      tr.insertCell().textContent = fmt(a); tr.insertCell().textContent = fmt(b);
-      tr.insertCell().textContent = (b - a > 0 ? '+' : '') + fmt(b - a);
+      if (!one) tr.insertCell().textContent = fmt(a);
+      tr.insertCell().textContent = fmt(b);
+      if (!one) tr.insertCell().textContent = (b - a > 0 ? '+' : '') + fmt(b - a);
       if (withShare) tr.insertCell().textContent = '';
-      tr.insertCell();
+      if (!one) tr.insertCell();
     }
     wrap.append(t); parent.append(wrap);
   }
@@ -920,9 +939,111 @@ function showProgTip(tip, r, ys, m, ev, tr) {
   tip.style.left = Math.max(8, left) + 'px'; tip.style.top = Math.max(8, top) + 'px';
 }
 
-dash.draw('prog-count', (el) => {
-  const p = dash.data('programs');
-  el.textContent = p.status === 'ok' ? String(p.data.length) : '—';
+// Every program in the latest year. One year needs no name matching, so none are left out.
+window.bp.allSort = window.bp.allSort || { key: 'exp', dir: 'desc' };
+function allPrograms(el) {
+  const d = dash.data('latest'), pd = dash.data('program_detail'), p = dash.data('programs');
+  if (d.status === 'error') { const cap = document.createElement('caption'); cap.textContent = 'This table couldn\u2019t load its data.'; el.append(cap); return; }
+  if (d.status !== 'ok' || !d.data.length) return;
+  const m = window.bp.measure === 'nominal' ? 'nominal' : 'real', fmt = (v) => window.bp.fmt(v, 'nominal');
+  const y = d.data[0].year, est = d.data[0].estimated_real && m !== 'nominal' ? ' est.' : '';
+  const sum = (rs, item) => { const x = rs.filter((r) => r.item === item); return x.length ? d3.sum(x, (r) => r[m]) : null; };
+  const rows = d3.groups(d.data, (r) => r.program).map(([program, rs]) => ({
+    program, corporate: rs.every((r) => r.corporate), exp: sum(rs, 'Expenses'), rev: sum(rs, 'Revenues') }));
+  const E = d3.sum(rows, (r) => r.exp), R = d3.sum(rows, (r) => r.rev), big = d3.max(rows, (r) => r.exp);
+  const st = window.bp.allSort;
+  const cols = [
+    { key: 'program', label: 'Program' }, { key: 'exp', label: 'Expenses, ' + y }, { key: 'share', label: 'Share', by: 'exp' },
+    { key: 'rev', label: 'Its own revenues' },
+  ];
+  const hr = el.createTHead().insertRow();
+  cols.forEach((c) => {
+    const th = document.createElement('th');
+    if (c.by) { th.textContent = c.label; th.style.textAlign = 'left'; hr.append(th); return; }
+    th.setAttribute('aria-sort', st.key === c.key ? (st.dir === 'asc' ? 'ascending' : 'descending') : 'none');
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'bp-sort'; b.textContent = c.label;
+    b.addEventListener('click', () => {
+      window.bp.allSort = st.key === c.key ? { key: c.key, dir: st.dir === 'asc' ? 'desc' : 'asc' } : { key: c.key, dir: c.key === 'program' ? 'asc' : 'desc' };
+      dash.draw('programs-table');
+      el.querySelector('th[aria-sort]:not([aria-sort="none"]) .bp-sort')?.focus();
+    });
+    th.append(b); hr.append(th);
+  });
+  const sign = st.dir === 'asc' ? 1 : -1;
+  rows.sort((a, b) => {
+    const va = a[st.key], vb = b[st.key];
+    if (va == null || vb == null) return (va == null) - (vb == null);
+    return sign * (typeof va === 'string' ? va.localeCompare(vb) : va - vb);
+  });
+  const every = p.status !== 'ok' || !p.data.length ? [] : Object.keys(p.data[0]).filter((k) => k.startsWith('nominal_')).map((k) => +k.slice(8)).sort((a, b) => a - b);
+  const matched = new Set(p.status === 'ok' ? p.data.map((r) => r.program) : []);
+  const tb = el.createTBody();
+  rows.forEach((r) => {
+    const open = window.bp.progOpen.has(r.program);
+    const tr = tb.insertRow(); tr.className = 'bp-prog-row' + (open ? ' bp-open' : '');
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'bp-disc'; btn.textContent = r.program;
+    btn.setAttribute('aria-expanded', String(open));
+    const toggle = () => {
+      window.bp.progOpen[window.bp.progOpen.has(r.program) ? 'delete' : 'add'](r.program);
+      dash.draw('programs-table');
+      [...el.querySelectorAll('.bp-disc')].find((x) => x.textContent === r.program)?.focus({ preventScroll: true });
+    };
+    btn.addEventListener('click', (ev) => { ev.stopPropagation(); toggle(); });
+    tr.addEventListener('click', toggle);
+    const td0 = tr.insertCell(); td0.append(btn);
+    if (r.corporate) { const t = document.createElement('span'); t.className = 'bp-sm-notes'; t.textContent = ' city-wide account'; td0.append(t); }
+    [...new Set((pd.status === 'ok' ? pd.data : []).filter((x) => x.program === r.program).flatMap((x) => (x.caveats || '').split(';').filter(Boolean)))].forEach((x) => {
+      const n = document.createElement('a'); n.href = '#note-' + x; n.textContent = x; n.className = 'bp-sm-notes';
+      n.setAttribute('aria-label', 'Note ' + x + ' on ' + r.program);
+      n.addEventListener('click', (ev) => ev.stopPropagation()); td0.append(' ', n);
+    });
+    tr.insertCell().textContent = r.exp != null ? fmt(r.exp) : '—';
+    const td = tr.insertCell(); td.className = 'bp-allshare';
+    if (r.exp > 0) {
+      const bar = document.createElement('span'); bar.className = 'bp-bar'; bar.style.margin = '0 var(--cds-gap-xs) 0 0';
+      bar.style.width = Math.max(1, 90 * r.exp / big) + 'px'; bar.style.background = dash.colors[0];
+      td.append(bar, r.exp / E < 0.001 ? '<0.1%' : d3.format('.1%')(r.exp / E));
+    } else td.textContent = '—';
+    tr.insertCell().textContent = r.rev != null ? fmt(r.rev) : '—';
+    if (open) {
+      const dr = tb.insertRow(); dr.className = 'bp-detail';
+      const dc = dr.insertCell(); dc.colSpan = cols.length;
+      progDetail(dc, r.program, m, matched.has(r.program) ? every : [y]);
+    }
+  });
+  const tt = tb.insertRow(); tt.className = 'bp-alltotal';
+  ['All programs and city-wide accounts', fmt(E) + est, '', fmt(R) + est].forEach((t) => { tt.insertCell().textContent = t; });
+  const cap = el.createCaption(); cap.className = 'bp-muted';
+  cap.textContent = (m === 'nominal' ? 'As budgeted.' : 'After inflation.') + ' City-wide accounts belong to no one service: they hold property tax, other general revenue, debt interest and shared costs.';
+  cap.style.captionSide = 'bottom'; cap.style.textAlign = 'left';
+}
+
+dash.draw('prog-view', (el) => {
+  const p = dash.data('programs'); el.replaceChildren();
+  if (p.status !== 'ok' || !p.data.length) return;
+  const ys = Object.keys(p.data[0]).filter((k) => k.startsWith('nominal_')).map((k) => +k.slice(8));
+  const cur = window.bp.progView === 'since' ? 'since' : 'all';
+  [['all', 'All programs, ' + Math.max(...ys)], ['since', 'Change since ' + Math.min(...ys)]].forEach(([k, label]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.setAttribute('aria-pressed', String(k === cur));
+    b.addEventListener('click', () => {
+      window.bp.progView = k; ['prog-view', 'prog-intro', 'programs-table'].forEach((n) => dash.draw(n));
+      el.querySelector('[aria-pressed="true"]')?.focus();
+    });
+    el.append(b);
+  });
+});
+
+dash.draw('prog-intro', (el) => {
+  const p = dash.data('programs'), d = dash.data('latest'); el.textContent = '';
+  if (p.status !== 'ok' || d.status !== 'ok' || !d.data.length) return;
+  if (window.bp.progView === 'since') {
+    el.textContent = 'Only programs whose name is the same in every year are shown, ' + p.data.length + ' in all. Renamed and reorganized programs are left out until the matches between years are reviewed (note H03). The trend column draws every year on the program\u2019s own scale, starting at zero.';
+    return;
+  }
+  const names = new Set(p.data.map((r) => r.program)), ex = d.data.filter((r) => r.item === 'Expenses');
+  const cut = d3.sum(ex.filter((r) => !names.has(r.program)), (r) => r.nominal);
+  el.textContent = 'Every program in the ' + d.data[0].year + ' budget. ' + d3.format('.0%')(cut / d3.sum(ex, (r) => r.nominal)) +
+    ' of these expenses (' + window.bp.fmt(cut, 'nominal') + ' as budgeted) are in programs whose names aren\u2019t the same in every year, so they aren\u2019t in the \u201cChange since\u201d view.';
 });
 
 // Notes.
@@ -1310,6 +1431,114 @@ dash.draw('rev-mix', (el) => {
   n.textContent = (m === 'nominal' ? 'As budgeted.' : m === 'real' ? 'After inflation.' : 'Per resident, after inflation.') + ' Shares are of all revenue from outside the City in ' + y + '.';
   el.append(n);
 });
+</script>
+
+<script>
+// The latest year, one level deeper: which programs outside money goes to, and what each kind of expense buys.
+(function () {
+  const BW = 200;
+  const opened = new Set();  // parts the reader has opened; kept when the measure changes
+  const amt = (v, m) => (m === 'real_per_resident' && v && Math.abs(v) < 0.5 ? (v < 0 ? '−<$1' : '<$1') : window.bp.fmt(v, m));
+  const pc = (v, of) => (Math.abs(v / of) < 0.005 ? '<1%' : d3.format('.0%')(v / of).replace('-', '−'));
+  const name = (r) => r.program + (r.corporate ? ' (city-wide account)' : '');
+
+  // One line: label, bar, amount, share of `of`. Without `max` it is a heading and has no bar.
+  function line(tag, label, v, m, of, ofWhat, max, soft, est) {
+    const r = document.createElement(tag); r.className = 'bp-mix' + (max ? '' : ' bp-wtotal');
+    const a = document.createElement('span'); a.className = 'bp-wlabel'; a.textContent = label;
+    const bw = document.createElement('span');
+    if (max) {
+      d3.select(bw).append('svg').attr('viewBox', '0 0 ' + BW + ' 14').attr('preserveAspectRatio', 'none').attr('width', '100%').attr('height', 14).attr('aria-hidden', 'true')
+        .append('rect').attr('x', 0).attr('y', 2).attr('height', 10).attr('rx', 2).attr('width', Math.max(1.5, BW * Math.abs(v) / max))
+        .style('fill', soft || v < 0 ? 'var(--cds-chart-muted)' : dash.colors[0]);
+    }
+    const c = document.createElement('span'); c.className = 'bp-wamt'; c.textContent = amt(v, m) + (est || '');
+    const sh = document.createElement('span'); sh.className = 'bp-share'; sh.textContent = pc(v, of);
+    r.append(a, bw, c, sh);
+    if (tag !== 'summary') { r.setAttribute('role', 'group'); r.setAttribute('aria-label', label + ': ' + amt(v, m) + ', ' + sh.textContent + ' of ' + ofWhat); }
+    if (max) {
+      const tip = sparkTip();
+      r.addEventListener('pointermove', (ev) => {
+        const b = document.createElement('b'); b.textContent = label;
+        tip.replaceChildren(b, document.createElement('br'), amt(v, m) + ', ' + d3.format('.1%')(v / of).replace('-', '−') + ' of ' + ofWhat);
+        tip.hidden = false;
+        tip.style.left = Math.min(ev.clientX + 12, innerWidth - tip.offsetWidth - 8) + 'px';
+        tip.style.top = (ev.clientY - tip.offsetHeight - 10) + 'px';
+      });
+      r.addEventListener('pointerleave', () => { tip.hidden = true; });
+    }
+    return r;
+  }
+  // The largest `top` programs, then the rest as one line, which can hold small negative amounts.
+  function programs(parent, rs, m, of, ofWhat, max, top) {
+    const by = [...rs].sort((a, b) => Math.abs(b[m]) - Math.abs(a[m])).filter((r) => r.nominal);
+    const cut = by.length > top + 1 ? top : by.length, rest = by.slice(cut);
+    by.slice(0, cut).forEach((r) => parent.append(line('div', name(r), r[m], m, of, ofWhat, max)));
+    if (rest.length) parent.append(line('div', 'All others (' + rest.length + ')', d3.sum(rest, (r) => r[m]), m, of, ofWhat, max, true));
+  }
+  function ready(el) {
+    const d = dash.data('latest'); el.replaceChildren();
+    if (d.status === 'error') el.textContent = 'This chart couldn\u2019t load its data.';
+    return d.status === 'ok' && d.data.length ? d.data : null;
+  }
+  const card = (el) => { const c = document.createElement('div'); c.className = 'bp-card bp-mix-card'; el.append(c); return c; };
+  const say = (el, t) => { const p = document.createElement('p'); p.className = 'bp-muted'; p.textContent = t; el.append(p); return p; };
+
+  const SOURCES = ['Federal support', 'Provincial support', 'User fees and licences'];
+  dash.draw('money-to', (el) => {
+    const data = ready(el); if (!data) return;
+    const m = window.bp.measure, est = data[0].estimated_real && m !== 'nominal' ? ' est.' : '';
+    SOURCES.forEach((g) => {
+      const rs = data.filter((r) => r.item === 'Revenues' && r.group === g); if (!rs.length) return;
+      const T = d3.sum(rs, (r) => r[m]), c = card(el);
+      c.append(line('div', g, T, m, T, 'it', null, false, est));
+      programs(c, rs, m, T, g.toLowerCase(), d3.max(rs, (r) => r[m]), 8);
+    });
+  });
+
+  dash.draw('exp-inside', (el) => {
+    const data = ready(el); if (!data) return;
+    const m = window.bp.measure, est = data[0].estimated_real && m !== 'nominal' ? ' est.' : '';
+    const ex = data.filter((r) => r.item === 'Expenses'), all = d3.sum(ex, (r) => r[m]);
+    const groups = d3.groups(ex.filter((r) => r.part), (r) => r.group).map(([g, rs]) => ({ g, rs, T: d3.sum(rs, (r) => r[m]) })).sort((a, b) => b.T - a.T);
+    groups.forEach(({ g, rs, T }) => {
+      const c = card(el);
+      const h = line('div', g, T, m, T, 'it', null, false, est); c.append(h);
+      const parts = d3.groups(rs, (r) => r.part).map(([p, ps]) => ({ p, ps, v: d3.sum(ps, (r) => r[m]) }));
+      // Largest first, then the catch-all, then the deductions.
+      const rank = (q) => (q.v < 0 ? 2 : q.p === 'Everything else' ? 1 : 0);
+      parts.sort((a, b) => rank(a) - rank(b) || b.v - a.v);
+      const max = d3.max(parts, (q) => Math.abs(q.v));
+      parts.forEach((q) => {
+        const key = g + '|' + q.p, box = document.createElement('details'); box.className = 'bp-acct'; box.open = opened.has(key);
+        box.addEventListener('toggle', () => { opened[box.open ? 'add' : 'delete'](key); });
+        box.append(line('summary', q.p, q.v, m, T, g.toLowerCase(), max, q.p === 'Everything else'));
+        const body = document.createElement('div'); body.className = 'bp-acct-body';
+        if (q.ps[0].note) say(body, q.ps[0].note);
+        programs(body, q.ps, m, q.v, 'this part', max, 8);
+        box.append(body); c.append(box);
+      });
+    });
+    const left = d3.rollups(ex.filter((r) => !r.part), (v) => d3.sum(v, (r) => r[m]), (r) => r.group).map(([g, v]) => g.toLowerCase() + ' (' + amt(v, m) + ')');
+    say(el, (m === 'nominal' ? 'As budgeted.' : m === 'real' ? 'After inflation.' : 'Per resident, after inflation.') +
+      ' Shares are of each kind, and inside an opened part, of that part. These three are ' + d3.format('.0%')(d3.sum(groups, (q) => q.T) / all) + ' of expenses.' + (left.length ? ' The rest is ' + left.join(' and ') + '.' : ''));
+  });
+
+  // Where the largest part of each government's money goes, with the first year's amount when the name is the same.
+  dash.draw('find-money', (el) => {
+    const d = dash.data('latest'), pd = dash.data('program_detail'); el.textContent = '';
+    if (d.status !== 'ok' || pd.status !== 'ok') return;
+    const f = (v) => window.bp.fmt(v, 'nominal');
+    const out = SOURCES.slice(0, 2).map((g) => {
+      const rs = d.data.filter((r) => r.item === 'Revenues' && r.group === g), top = d3.greatest(rs, (r) => r.nominal);
+      if (!top) return '';
+      const was = d3.least(pd.data.filter((r) => r.program === top.program && r.kind === 'revenue' && r.label === g), (r) => r.year);
+      return top.program + ' gets ' + d3.format('.0%')(top.nominal / d3.sum(rs, (r) => r.nominal)) + ' of ' + g.toLowerCase() + ', ' + f(top.nominal) +
+        (was && was.year < top.year ? ', compared with ' + f(was.nominal) + ' in ' + was.year : '') + '.';
+    }).filter(Boolean);
+    if (out.length) el.textContent = 'In ' + d.data[0].year + ', ' + out.join(' ') + ' Amounts as budgeted.';
+  });
+})();
 </script>
 
 <script>
