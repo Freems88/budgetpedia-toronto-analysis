@@ -41,8 +41,8 @@ def write(out: Path, proposed: pd.DataFrame) -> None:
         lines += [
             f"## {r.id}. {r.topic} ({r.years})",
             "",
-            f"- **Open question:** {r.question}",
-            f"- **Our working assumption:** {r.our_recommendation}",
+            f"- **What's open:** {r.what_is_open}",
+            f"- **Our working assumption:** {r.working_assumption}",
             f"- **On the page meanwhile:** {r.page_treatment}. Affects: {r.blocks}.",
             f"- **Public wording:** {r.public_text or '(not shown on the page)'}",
             f"- **Source:** {r.source}",

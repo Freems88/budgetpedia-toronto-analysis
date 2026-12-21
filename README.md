@@ -5,6 +5,8 @@ Henrik Bechmann's restatement of the City of Toronto's approved operating budget
 It reads that repo's outputs, never writes to it, and rebuilds itself whenever they change.
 It makes no decisions that belong to the restatement: where upstream hasn't settled something,
 the page leaves it out or shows it with a note, and follows upstream once it's settled.
+Nothing in this repo is a request to upstream: the open items in `registry/` only record how
+this page treats things meanwhile, and upstream's restatement is the source of truth.
 
 **The page:** https://freems88.github.io/budgetpedia-toronto-analysis/
 
