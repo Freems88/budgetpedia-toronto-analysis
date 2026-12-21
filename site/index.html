@@ -180,7 +180,7 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
     <p class="bp-kicker">An independent analysis built on Budgetpedia Toronto's restated budgets</p>
     <h1>Toronto's operating budget, restated</h1>
     <p class="bp-lede" id="takeaway">In <span data-draw="last-year">—</span>, the City of Toronto budgeted <b data-draw="t-rev" data-source="statement" data-field="nominal">—</b> of revenue from outside the City and <b data-draw="t-exp" data-source="statement" data-field="nominal">—</b> of expenses. That leaves an operating surplus of <b data-draw="t-sur" data-source="statement" data-field="nominal">—</b>, which Council puts into reserves and capital and uses to repay debt.</p>
-    <p class="bp-muted">These are approved budgets, not what was actually spent. The figures are Budgetpedia's restatement of the City's detailed budgets as an ordinary income statement: money moved between City accounts, such as reserve draws, is a transfer rather than revenue. Some of it is estimated, and it has been checked by AI reviewers, not yet by an independent person. Notes such as <a href="#notes">H04</a> point to what isn't settled.</p>
+    <p class="bp-muted">These are approved budgets, not what was actually spent. The figures are Budgetpedia's restatement of the City's detailed budgets as an ordinary income statement: money moved between City accounts, such as reserve draws, is a transfer rather than revenue. Some of it is estimated, and it has been checked by AI reviewers, not yet by an independent person. Notes such as <a href="#notes">K12</a> point to known limits and to what isn't settled.</p>
   </header>
 
   <div class="bp-toolbar">
@@ -227,7 +227,7 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 
   <section id="expenses">
     <h2>What it pays for</h2>
-    <p class="bp-muted">Expenses by kind. Charges between City divisions cancel out to about zero and aren't drawn (note H04). Offsets are recoveries and discounts that lower expenses.</p>
+    <p class="bp-muted">Expenses by kind. Charges between City divisions cancel out to about zero and aren't drawn. Offsets are recoveries and discounts that lower expenses.</p>
     <div class="bp-grid" data-draw="grid-expenses" data-source="statement line_change" id="expenses-grid" data-embeddable></div>
   </section>
 
@@ -274,9 +274,12 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
   </section>
 
   <section id="notes">
-    <h2>What isn't settled yet</h2>
-    <p class="bp-muted">Budgetpedia's maintainer is still deciding these. The figures above show the current treatment, with the note beside each affected line.</p>
-    <ul class="bp-notes" data-draw="notes-pending" data-source="notes"></ul>
+    <h2>Notes on the figures</h2>
+    <div id="notes-unsettled" hidden>
+      <h3>What isn't settled yet</h3>
+      <p class="bp-muted">Budgetpedia's maintainer is still deciding these. The figures above show the current treatment, with the note beside each affected line.</p>
+      <ul class="bp-notes" data-draw="notes-pending" data-source="notes"></ul>
+    </div>
     <h3>Left out for now</h3>
     <ul class="bp-notes" data-draw="notes-held" data-source="notes"></ul>
     <h3>Known limits</h3>
@@ -899,7 +902,9 @@ dash.draw('prog-count', (el) => {
       el.replaceChildren();
       if (n.status === 'error') { const li = document.createElement('li'); li.textContent = 'The notes couldn\u2019t load.'; el.append(li); return; }
       if (n.status !== 'ok') return;
-      n.data.filter((r) => r.kind === kind).forEach((r) => {
+      const list = n.data.filter((r) => r.kind === kind);
+      if (kind === 'pending') document.getElementById('notes-unsettled').hidden = !list.length;
+      list.forEach((r) => {
         const li = document.createElement('li'); li.id = 'note-' + r.id;
         if (kind === 'pending') li.className = 'bp-pending';
         const id = document.createElement('span'); id.className = 'bp-id'; id.textContent = r.id;

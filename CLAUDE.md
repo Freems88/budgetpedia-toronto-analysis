@@ -89,15 +89,17 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
 - Upstream's statement lines are the comparable layer across years. Its README warns against comparing
   the City's own categories line by line.
 - 2019 to 2021 count Toronto Water's and Solid Waste's surplus as contributions to reserves, while 2022 on
-  counts it as To capital (K12/H08). So the 2021→2022 change in those two lines is mostly a labelling change.
+  counts it as To capital (K12). So the 2021→2022 change in those two lines is mostly a labelling change. Upstream decided to follow the
+  City's label (pbrief-009), so this is a permanent note.
 - Statistics Canada's price index and population stop at 2025. 2026 reuses 2025's values and is marked "est.".
   This will clear itself when Statistics Canada publishes in January.
 - Git identity is set per repo: Freems88 with the GitHub no-reply email. Don't use any other email.
 
 ## Open items (as of 2026-12-20)
 
-1. Upstream's "all-years update" will settle H04 (the "from current" rows) and may settle H05 and H08. Watch its
-   agenda, then delete the rows.
+1. Upstream's all-years update (pbrief-009, output rebuilt 2026-12-20) settled H04, H05, H06 and H08, and those rows
+   are gone. Only H03 (program names) is open. Its final review and new spreadsheet revisions were still to come, so
+   figures may get small corrections. The page's "What isn't settled yet" block hides itself when nothing is pending.
 2. Workflow actions are on Node 24 majors (checkout v7, setup-python v7, upload-pages-artifact v5, deploy-pages v5).
    upload-pages-artifact v4+ skips hidden files; `out/site` has none, so keep it that way.
 3. Built: the walk from the City's published totals (`data/walk.json`) and "What drove the change"
