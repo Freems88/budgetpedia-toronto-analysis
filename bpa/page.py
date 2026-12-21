@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import caveats, config, crosswalk, load, readiness, review
+from . import caveats, config, crosswalk, funds, load, readiness, review
 from .analyses import statement_trends
 
 # How each statement line is shown. Sign: positive = money in the direction the label says.
@@ -133,17 +133,22 @@ def _growth(nrows: pd.DataFrame, matched: set, years: list[int], st: pd.DataFram
 RESERVE_LINES = {"Contributions from reserves": ("from", -1), "Contributions to reserves": ("into", 1)}
 
 
-def _reserves(nrows: pd.DataFrame, st: pd.DataFrame, base: int, manifest: dict) -> dict:
+def _reserves(repo: Path, years: list[int], nrows: pd.DataFrame, st: pd.DataFrame, base: int, manifest: dict) -> dict:
     """Reserve draws and contributions by program, each year with the program names that year uses.
 
-    Upstream's rows name the program and a general kind of account, not the reserve fund, so this
-    is who draws and who contributes, not which fund. No names are matched across years. Both
-    directions are shown positive. The parts add up to the two statement lines (checked here).
+    `corporate` marks the City's city-wide accounts: rows whose service is "Corporate Accounts" in the
+    City's file. No names are matched across years. Both directions are shown positive. The parts add
+    up to the two statement lines (checked here).
+
+    Upstream's rows don't name the reserve fund. Where its yearly pages trace a corporate draw to
+    funds, those come as rows with kind "fund" (see funds.py), and what is left of that account's
+    draw as "Not traced to a fund". Kind "program" rows are the full amounts; don't add the two.
     """
     r = nrows[nrows["adj_category"].isin(RESERVE_LINES)].copy()
     r["direction"] = r["adj_category"].map(lambda c: RESERVE_LINES[c][0])
     r["v"] = r["value"] * r["adj_category"].map(lambda c: RESERVE_LINES[c][1])
-    g = r.groupby(["year", "direction", "program"])["v"].sum().reset_index()
+    r["corporate"] = r["service"].str.strip() == funds.CORPORATE
+    g = r.groupby(["year", "direction", "corporate", "program"])["v"].sum().reset_index()
     items = st[(st["section"] == "Internal transfers") & (st["level"] == "item")].set_index(["year", "item"])
     for (y, d), part in g.groupby(["year", "direction"]):
         item = next(k for k, (dd, _) in RESERVE_LINES.items() if dd == d)
@@ -155,19 +160,35 @@ def _reserves(nrows: pd.DataFrame, st: pd.DataFrame, base: int, manifest: dict) 
     f["est"] = f["est"] | st.groupby("year")["population_basis"].agg(lambda s: s.str.startswith("ESTIMATE").any())
     cb = f.loc[base, "cpi"]
     rows = []
-    for x in g.sort_values(["year", "direction", "v"], ascending=[True, True, False]).itertuples():
-        if round(x.v) == 0:
-            continue
-        real = x.v * cb / f.loc[x.year, "cpi"]
-        rows.append({"year": int(x.year), "direction": x.direction, "program": x.program,
-                     "nominal": _num(x.v), "real": _num(real), "real_per_resident": _num(real / f.loc[x.year, "pop"], 2),
+
+    def add(kind, x, v, fund=""):
+        if round(v) == 0:
+            return
+        real = v * cb / f.loc[x.year, "cpi"]
+        rows.append({"kind": kind, "year": int(x.year), "direction": x.direction, "corporate": bool(x.corporate),
+                     "program": x.program, "fund": fund,
+                     "nominal": _num(v), "real": _num(real), "real_per_resident": _num(real / f.loc[x.year, "pop"], 2),
                      "estimated_real": bool(f.loc[x.year, "est"])})
+
+    tr = funds.traced(repo, nrows, years)
+    for x in g.sort_values(["year", "direction", "v"], ascending=[True, True, False]).itertuples():
+        add("program", x, x.v)
+        t = tr[(tr["year"] == x.year) & (tr["program"] == x.program)]
+        if x.direction != "from" or not x.corporate or t.empty:
+            continue
+        for fund, v in t.groupby("fund")["value"].sum().sort_values(ascending=False).items():
+            add("fund", x, v, fund)
+        left = x.v - t.drop_duplicates("source_row")["row_value"].sum()
+        if left > 5e4:  # less than upstream's rounding is nothing
+            add("fund", x, left, "Not traced to a fund")
     return {
         "rows": rows,
-        "meta": _meta(manifest, "output/{year}.normalized-budget.csv; output/{year}.statement.csv")
+        "meta": _meta(manifest, "output/{year}.normalized-budget.csv; output/{year}.statement.csv; docs/{year}-budget-restated.md")
                 + [{"label": "Rows", "value": "adj_category 'Contributions from reserves' (direction 'from') and 'Contributions to reserves' (direction 'into'), summed by program. Both shown positive."},
                    {"label": "Programs", "value": "As named in each year's file; not matched across years. The parts add up to the statement lines (checked at build)."},
-                   {"label": "Not here", "value": "Which reserve or reserve fund: upstream's rows don't name it."}],
+                   {"label": "City-wide accounts", "value": "corporate = the City's service column says 'Corporate Accounts'."},
+                   {"label": "Funds", "value": "kind 'fund': read from the 'What it holds' tables in upstream's docs/{year}-budget-restated.md, and registry/reserve-funds.csv. Upstream's matching, rounded to $0.1M; its data rows don't name a fund. Don't add kind 'fund' to kind 'program'."},
+                   {"label": "funds.py", "value": Path(funds.__file__).read_text(encoding="utf-8"), "type": "code", "lang": "python"}],
     }
 
 
@@ -282,7 +303,7 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
     }
     walk = _walk(repo, years, st, manifest)
     growth = _growth(nrows, set(by_prog.index), years, st, cpi, base, manifest)
-    reserves = _reserves(nrows, st, base, manifest)
+    reserves = _reserves(repo, years, nrows, st, base, manifest)
 
     page_years = set(years)
     notes = []

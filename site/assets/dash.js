@@ -59,7 +59,7 @@ window.dash = (function () {
   });
 
   return {
-    colors: ['var(--series-1)'],
+    colors: ['var(--series-1)', 'var(--series-2)'],
     data,
     calc(id, spec) { calcs[id] = spec; },
     draw(name, fn) {

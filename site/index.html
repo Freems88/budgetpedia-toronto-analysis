@@ -22,7 +22,7 @@
   color-scheme: light dark;
   --color-fg: #191919; --color-fg-muted: #666666; --color-bg: #ffffff; --color-panel: #f7f7f5;
   --color-border-line: #e2e2de; --color-warn: #d28e05;
-  --series-1: #257de0;
+  --series-1: #257de0; --series-2: #f47230;
   --font-anthropic-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-anthropic-serif: Georgia, "Times New Roman", serif;
   --cds-font-size-caption: .8125rem; --cds-font-size-body: 1rem; --cds-font-size-heading: 1.25rem; --cds-font-size-title: 2rem;
@@ -38,7 +38,7 @@
   :root {
     --color-fg: #efefef; --color-fg-muted: #9c9c9c; --color-bg: #191919; --color-panel: #222222;
     --color-border-line: #383838; --color-warn: #fbb315;
-    --series-1: #338ced;
+    --series-1: #338ced; --series-2: #e76624;
     --cds-chart-axis: #4a4a4a; --cds-chart-reference: #777777; --cds-chart-muted: #5a5a5a;
     --cds-text-secondary: #9c9c9c;
     --cds-surface-popover: #2a2a2a; --cds-border: #444444; --cds-shadow-popover: 0 4px 16px rgba(0,0,0,.5);
@@ -76,6 +76,19 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 .bp-mix.bp-wtotal:hover { background: none; }
 .bp-mix-card { max-width: 52rem; margin-bottom: var(--cds-gap-md); }
 @media (max-width: 30rem) { .bp-mix { grid-template-columns: minmax(0, 1fr) 3rem 4.5rem 2.5rem; } }
+/* Reserve draws: the color key, and city-wide accounts that open to show their funds. */
+.bp-key { display: flex; flex-wrap: wrap; gap: var(--cds-gap-xs) var(--cds-gap-md); font-size: var(--cds-font-size-caption); margin-bottom: var(--cds-gap-sm); }
+.bp-key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: var(--cds-gap-xs); }
+.bp details.bp-acct { margin: 0; border: 0; padding: 0; }
+.bp details.bp-acct > summary { list-style: none; font-weight: 400; }
+.bp-acct > summary::-webkit-details-marker { display: none; }
+.bp-acct > summary:focus-visible { outline: 2px solid var(--color-fg); outline-offset: -2px; }
+.bp-acct > summary .bp-wlabel::before { content: '\25B8'; display: inline-block; width: 1em; color: var(--color-fg-muted); transition: transform .15s; }
+.bp-acct[open] > summary .bp-wlabel::before { transform: rotate(90deg); }
+/* Only the labels are indented, so the fund bars keep the scale of the bars above them. */
+.bp-acct-body { margin-bottom: var(--cds-gap-sm); }
+.bp-acct-body .bp-wlabel { padding-left: 1.5em; }
+.bp .bp-acct-body p { margin: var(--cds-gap-xs) 0 var(--cds-gap-xs) calc(1em + var(--cds-pad-xs)); font-size: var(--cds-font-size-caption); }
 .bp-wf-card { max-width: 52rem; margin-bottom: var(--cds-gap-md); }
 .bp-wf .bp-grow { grid-template-columns: minmax(0, 14rem) minmax(6rem, 1fr) 6rem; }
 @media (max-width: 30rem) { .bp-wf .bp-grow { grid-template-columns: minmax(0, 1fr) 4rem 4.5rem; } }
@@ -254,6 +267,7 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
     <div class="bp-card bp-wf-card bp-wf" data-draw="sur-wf" data-source="statement" id="surplus-waterfall" data-embeddable></div>
     <div class="bp-card bp-wf-card" data-draw="sur-flow" data-source="statement" id="surplus-flow" data-embeddable hidden></div>
     <h3 class="bp-subhead">Who draws from reserves</h3>
+    <div class="bp-card bp-mix-card" data-draw="res-time" data-source="reserves" id="reserve-years" data-embeddable></div>
     <div class="bp-card bp-mix-card" data-draw="sur-who" data-source="reserves" id="reserve-draws" data-embeddable></div>
     <h3 class="bp-subhead">Each use over time</h3>
     <div class="bp-grid" data-draw="grid-transfers" data-source="statement line_change" id="surplus-grid" data-embeddable></div>
@@ -392,7 +406,7 @@ document.querySelectorAll('#measure button').forEach((btn) => {
     window.bp.measure = btn.getAttribute('data-measure');
     document.querySelectorAll('#measure button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
     ['tile-rev', 'tile-exp', 'tile-sur', 'tile-rev-change', 'tile-exp-change', 'tile-sur-change',
-     'tile-rev-spark', 'tile-exp-spark', 'tile-sur-spark', 'rev-mix', 'sur-wf', 'sur-flow', 'sur-who',
+     'tile-rev-spark', 'tile-exp-spark', 'tile-sur-spark', 'rev-mix', 'sur-wf', 'sur-flow', 'res-time', 'sur-who',
      'grid-revenues', 'grid-expenses', 'grid-transfers', 'programs-table', 'growth-sentence', 'growth-chart'].forEach((n) => dash.draw(n));
   });
 });
@@ -1306,12 +1320,14 @@ dash.draw('rev-mix', (el) => {
   const years = () => { const s = dash.data('statement'); return s.status === 'ok' ? [...new Set(s.data.map((r) => r.year))].sort() : []; };
   const year = () => window.bp.surYear ?? years().at(-1);
 
+  const pickYear = (y) => { window.bp.surYear = y; ['sur-years', 'sur-wf', 'sur-flow', 'res-time', 'sur-who'].forEach((n) => dash.draw(n)); };
+
   dash.draw('sur-years', (el) => {
     el.replaceChildren();
     years().forEach((y) => {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = y;
       b.setAttribute('aria-pressed', String(y === year()));
-      b.addEventListener('click', () => { window.bp.surYear = y; ['sur-years', 'sur-wf', 'sur-flow', 'sur-who'].forEach((n) => dash.draw(n)); el.querySelector('[aria-pressed="true"]')?.focus(); });
+      b.addEventListener('click', () => { pickYear(y); el.querySelector('[aria-pressed="true"]')?.focus(); });
       b.addEventListener('keydown', (e) => window.bp.stepYear(e, el));
       el.append(b);
     });
@@ -1463,54 +1479,138 @@ dash.draw('rev-mix', (el) => {
     el.append(n);
   });
 
-  // Who draws from reserves in the chosen year: programs as that year's file names them, largest first.
-  // The rows don't say which reserve fund the money comes from, so this is by program only.
+  // Who draws from reserves. Two groups: the City's own "Corporate Accounts" (city-wide money that
+  // belongs to no one service) and its programs, which keep one color each in both charts.
+  const GROUPS = [
+    { key: true, label: 'City-wide accounts', color: dash.colors[0] },
+    { key: false, label: 'Programs', color: dash.colors[1] },
+  ];
+  const draws = (d) => d.data.filter((r) => r.kind === 'program' && r.direction === 'from');
+  const place = (tip, ev) => {
+    tip.hidden = false;
+    tip.style.left = Math.min(ev.clientX + 12, innerWidth - tip.offsetWidth - 8) + 'px';
+    tip.style.top = (ev.clientY - tip.offsetHeight - 10) + 'px';
+  };
+  const basis = (m) => (m === 'nominal' ? 'As budgeted.' : m === 'real' ? 'After inflation.' : 'Per resident, after inflation.');
+
+  // Both groups by year. The two groups are the City's own label, so they compare across years
+  // even where program names change.
+  dash.draw('res-time', (el) => {
+    const d = dash.data('reserves'); el.replaceChildren();
+    if (d.status === 'error') { el.textContent = 'This chart couldn\u2019t load its data.'; return; }
+    if (d.status !== 'ok') return;
+    const m = window.bp.measure, fmt = (v) => window.bp.fmt(v, m), all = draws(d);
+    const ys = years().map((y) => {
+      const v = GROUPS.map((g) => d3.sum(all.filter((r) => r.year === y && r.corporate === g.key), (r) => r[m]));
+      return { y, v, t: d3.sum(v), est: m !== 'nominal' && all.some((r) => r.year === y && r.estimated_real) };
+    });
+    const key = document.createElement('div'); key.className = 'bp-key';
+    GROUPS.forEach((g) => {
+      const k = document.createElement('span'), i = document.createElement('i'); i.style.background = g.color;
+      k.append(i, g.label); key.append(k);
+    });
+    el.append(key);
+    const W = Math.max(260, el.clientWidth - 2 * (parseFloat(getComputedStyle(el).paddingLeft) || 16)), H = 210, top = 18, bot = 20;
+    const x = d3.scaleBand().domain(ys.map((q) => q.y)).range([0, W]).paddingInner(0.35).paddingOuter(0.1);
+    const yy = d3.scaleLinear().domain([0, d3.max(ys, (q) => q.t)]).range([H - bot, top]);
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').style('display', 'block')
+      .attr('aria-label', 'Drawn from reserves by year. ' + ys.map((q) => q.y + ': ' + fmt(q.t) + ', of which city-wide accounts ' + fmt(q.v[0])).join('; ') + '.');
+    svg.append('line').attr('x1', 0).attr('x2', W).attr('y1', H - bot).attr('y2', H - bot).style('stroke', 'var(--cds-chart-axis)');
+    const tip = sparkTip(), bw = Math.min(48, x.bandwidth());
+    ys.forEach((q) => {
+      const g = svg.append('g').style('cursor', 'pointer'), cx = x(q.y) + x.bandwidth() / 2, on = q.y === year();
+      g.append('rect').attr('x', x(q.y) - x.step() * 0.17).attr('width', x.step()).attr('y', 0).attr('height', H).style('fill', 'transparent');
+      let base = H - bot;
+      q.v.forEach((v, i) => {
+        const h = (H - bot) - yy(v), gap = i ? 2 : 0;
+        g.append('rect').attr('x', cx - bw / 2).attr('width', bw).attr('y', base - h).attr('height', Math.max(1, h - gap)).attr('rx', 2).style('fill', GROUPS[i].color);
+        base -= h;
+      });
+      const text = (y, t) => g.append('text').attr('x', cx).attr('y', y).attr('text-anchor', 'middle').text(t)
+        .style('font-weight', on ? 'var(--cds-font-weight-medium)' : null).style('fill', on ? 'var(--color-fg)' : null);
+      text(yy(q.t) - 6, fmt(q.t)); text(H - 5, q.y);
+      g.on('pointermove', (ev) => {
+        tip.replaceChildren(); const b = document.createElement('b'); b.textContent = q.y + (q.est ? ' est.' : ''); tip.append(b);
+        GROUPS.forEach((gr, i) => tip.append(document.createElement('br'), gr.label + ': ' + fmt(q.v[i]) + ', ' + d3.format('.0%')(q.v[i] / q.t)));
+        place(tip, ev);
+      }).on('pointerleave', () => { tip.hidden = true; })
+        .on('click', () => { tip.hidden = true; pickYear(q.y); });
+    });
+    const n = document.createElement('p'); n.className = 'bp-muted'; n.style.margin = 'var(--cds-gap-sm) 0 0';
+    n.textContent = basis(m) + ' City-wide accounts are what the City\u2019s file calls Corporate Accounts: money that belongs to no one service.' +
+      (ys.some((q) => q.est) ? ' ' + ys.filter((q) => q.est).map((q) => q.y).join(', ') + ' uses the latest published price index and population.' : '') + ' Select a year to see its draws below.';
+    el.append(n);
+  });
+
+  // What each city-wide account is. An account with no entry still shows, without a description.
+  const ABOUT = {
+    'Non-Program Revenues': 'City-wide revenue that belongs to no one service, such as land transfer tax, interest and dividends. A draw booked here supports the whole budget, not one service.',
+    'Non-Program Expenditures': 'City-wide costs that aren\u2019t assigned to a service.',
+    'Capital & Corporate Financing': 'The City\u2019s debt payments and the operating money it sends to capital projects.',
+  };
   const TOP = 8;
+  const opened = new Set();  // accounts the reader has opened; kept when the year changes
   dash.draw('sur-who', (el) => {
     const d = dash.data('reserves'); el.replaceChildren();
     if (d.status === 'error') { el.textContent = 'This chart couldn\u2019t load its data.'; return; }
     if (d.status !== 'ok') return;
     const m = window.bp.measure, y = year(), fmt = (v) => window.bp.fmt(v, m);
-    const all = d.data.filter((r) => r.year === y && r.direction === 'from').sort((a, b) => b[m] - a[m]);
+    const all = draws(d).filter((r) => r.year === y).sort((a, b) => b[m] - a[m]);
     if (!all.length) { el.textContent = 'No reserve draws are budgeted in ' + y + '.'; return; }
-    const T = d3.sum(all, (r) => r[m]);
-    const rest = all.slice(TOP);
-    const bars = all.slice(0, TOP).map((r) => ({ label: r.program, v: r[m] }));
+    const T = d3.sum(all, (r) => r[m]), est = all[0].estimated_real && m !== 'nominal' ? ' est.' : '';
+    const city = all.filter((r) => r.corporate), progs = all.filter((r) => !r.corporate), rest = progs.slice(TOP);
+    const bars = progs.slice(0, TOP).map((r) => ({ label: r.program, v: r[m] }));
     if (rest.length) bars.push({ label: 'All other programs (' + rest.length + ')', v: d3.sum(rest, (r) => r[m]), other: true });
-    const est = all[0].estimated_real && m !== 'nominal' ? ' est.' : '';
-    const BW = 200, x = d3.scaleLinear().domain([0, d3.max(bars, (b) => b.v)]).range([0, BW]);
+    const BW = 200, x = d3.scaleLinear().domain([0, d3.max([...bars.map((b) => b.v), ...city.map((r) => r[m])])]).range([0, BW]);
     const tip = sparkTip();
-    const row = (b, total) => {
-      const r = document.createElement('div'); r.className = 'bp-mix' + (total ? ' bp-wtotal' : '');
-      const a = document.createElement('span'); a.textContent = b.label;
+    // Fund amounts are published to $0.1M, so small ones aren't shown to the dollar.
+    const amt = (b) => (m === 'real_per_resident' && b.v < 0.5 ? '<$1' : b.fund && m !== 'real_per_resident' && b.v < 1e6 ? '$' + d3.format('.1f')(b.v / 1e6) + 'M' : fmt(b.v));
+    // One line: label, bar, amount, share of `of`. Kind 'total' has no bar.
+    const row = (tag, b, kind, color, of, ofWhat) => {
+      const r = document.createElement(tag); r.className = 'bp-mix' + (kind === 'total' ? ' bp-wtotal' : '');
+      const a = document.createElement('span'); a.className = 'bp-wlabel'; a.textContent = b.label;
       const bw = document.createElement('span');
-      if (!total) {
+      if (kind !== 'total') {
         const svg = d3.select(bw).append('svg').attr('viewBox', '0 0 ' + BW + ' 14').attr('preserveAspectRatio', 'none')
           .attr('width', '100%').attr('height', 14).attr('aria-hidden', 'true');
         svg.append('rect').attr('x', 0).attr('y', 2).attr('height', 10).attr('rx', 2).attr('width', Math.max(1.5, x(b.v)))
-          .style('fill', b.other ? 'var(--color-fg-muted)' : dash.colors[0]);
+          .style('fill', b.other ? 'var(--cds-chart-muted)' : color);
       }
-      const c = document.createElement('span'); c.className = 'bp-wamt'; c.textContent = fmt(b.v) + est;
-      const sh = document.createElement('span'); sh.className = 'bp-share'; sh.textContent = total ? '' : d3.format('.0%')(b.v / T);
+      const c = document.createElement('span'); c.className = 'bp-wamt'; c.textContent = amt(b) + (kind === 'total' ? est : '');
+      const sh = document.createElement('span'); sh.className = 'bp-share'; sh.textContent = b.v / of < 0.005 ? '<1%' : d3.format('.0%')(b.v / of);
       r.append(a, bw, c, sh);
-      r.setAttribute('aria-label', b.label + ': ' + fmt(b.v) + (total ? '' : ', ' + sh.textContent + ' of all draws'));
-      if (!total) {
+      if (tag !== 'summary') { r.setAttribute('role', 'group'); r.setAttribute('aria-label', b.label + ': ' + amt(b) + ', ' + sh.textContent + ' of ' + ofWhat); }
+      if (kind !== 'total') {
         r.addEventListener('pointermove', (ev) => {
           tip.replaceChildren(); const t = document.createElement('b'); t.textContent = b.label;
-          tip.append(t, document.createElement('br'), fmt(b.v) + ', ' + d3.format('.1%')(b.v / T) + ' of ' + fmt(T) + ' drawn in ' + y);
-          tip.hidden = false;
-          tip.style.left = Math.min(ev.clientX + 12, innerWidth - tip.offsetWidth - 8) + 'px';
-          tip.style.top = (ev.clientY - tip.offsetHeight - 10) + 'px';
+          tip.append(t, document.createElement('br'), amt(b) + ', ' + d3.format('.1%')(b.v / of) + ' of ' + ofWhat);
+          place(tip, ev);
         });
         r.addEventListener('pointerleave', () => { tip.hidden = true; });
       }
-      el.append(r);
+      return r;
     };
-    bars.forEach((b) => row(b, false));
-    row({ label: 'Drawn from reserves, ' + y, v: T }, true);
+    const whole = 'the ' + fmt(T) + ' drawn in ' + y;
+    el.append(row('div', { label: 'Drawn from reserves, ' + y, v: T }, 'total', null, T, whole));
+    if (city.length) el.append(row('div', { label: GROUPS[0].label, v: d3.sum(city, (r) => r[m]) }, 'total', null, T, whole));
+    city.forEach((r) => {
+      const box = document.createElement('details'); box.className = 'bp-acct'; box.open = opened.has(r.program);
+      box.addEventListener('toggle', () => { opened[box.open ? 'add' : 'delete'](r.program); });
+      box.append(row('summary', { label: r.program, v: r[m] }, 'bar', GROUPS[0].color, T, whole));
+      const body = document.createElement('div'); body.className = 'bp-acct-body';
+      const say = (t) => { const p = document.createElement('p'); p.className = 'bp-muted'; p.textContent = t; body.append(p); };
+      if (ABOUT[r.program]) say(ABOUT[r.program]);
+      const fs = d.data.filter((f) => f.kind === 'fund' && f.year === y && f.program === r.program);
+      if (fs.length) {
+        fs.forEach((f) => body.append(row('div', { label: f.fund, v: f[m], fund: true, other: f.fund === 'Not traced to a fund' }, 'bar', GROUPS[0].color, r[m], 'this account\u2019s draw')));
+        say('Reserve funds as Budgetpedia traced them. The budget file doesn\u2019t name a fund; Budgetpedia matched City documents to these amounts, so treat this as an inference. Shares here are of this account\u2019s draw.');
+      } else say('The budget file doesn\u2019t name the reserve fund, and Budgetpedia hasn\u2019t matched this ' + y + ' draw to named funds.');
+      box.append(body); el.append(box);
+    });
+    if (bars.length) el.append(row('div', { label: GROUPS[1].label, v: d3.sum(progs, (r) => r[m]) }, 'total', null, T, whole));
+    bars.forEach((b) => el.append(row('div', b, 'bar', GROUPS[1].color, T, whole)));
     const n = document.createElement('p'); n.className = 'bp-muted'; n.style.margin = 'var(--cds-gap-sm) 0 0';
-    n.textContent = (m === 'nominal' ? 'As budgeted.' : m === 'real' ? 'After inflation.' : 'Per resident, after inflation.') +
-      ' Programs are named as the City lists them that year. The budget rows say which program draws, not which reserve or reserve fund the money comes from.';
+    n.textContent = basis(m) + ' Select a city-wide account to see what it is and, where known, which reserve funds the money comes from. Programs are named as the City lists them that year.';
     el.append(n);
   });
 })();
@@ -1565,9 +1665,16 @@ dash.draw('rev-mix', (el) => {
     }
     const rv = dash.data('reserves');
     if (rv.status === 'ok') {
-      const top = rv.data.filter((r) => r.year === l.year && r.direction === 'from').sort((a, b) => b[m] - a[m]).slice(0, 3);
-      if (top.length === 3) h += ' Three programs make up ' + d3.format('.0%')(d3.sum(top, (r) => r[m]) / l[m]) + ' of the ' + l.year + ' draws: ' +
-        top.map((r) => r.program + ' (' + fmt(r[m], m) + ')').join(', ').replace(/, ([^,]*)$/, ' and $1') + '.';
+      const dr = rv.data.filter((r) => r.kind === 'program' && r.direction === 'from');
+      const city = (y) => d3.sum(dr.filter((r) => r.year === y && r.corporate), (r) => r[m]);
+      const top = d3.greatest(dr.filter((r) => r.year === l.year && !r.corporate), (r) => r[m]);
+      h += ' In ' + l.year + ', ' + fmt(city(l.year), m) + ' of it (' + d3.format('.0%')(city(l.year) / l[m]) + ') is drawn by city-wide accounts that belong to no one service, compared with ' +
+        fmt(city(f.year), m) + ' (' + d3.format('.0%')(city(f.year) / f[m]) + ') in ' + f.year + '.';
+      if (top) {
+        // Last year's amount only if the program had the same name then.
+        const was = dr.find((r) => r.year === l.year - 1 && r.program === top.program);
+        h += ' The program that draws the most is ' + top.program + ': ' + fmt(top[m], m) + (was ? ', compared with ' + fmt(was[m], m) + ' in ' + was.year : '') + '.';
+      }
     }
     // K13: from 2024 capital from current is booked as put into reserves. Any other note on the line is the
     // Water and Solid Waste one (2019 to 2021).

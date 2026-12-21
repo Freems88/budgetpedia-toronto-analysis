@@ -39,6 +39,7 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
 | `caveats.csv` | Known limits (K ids), matched to years and statement lines. `pending` links a K to the H item that replaces it on the page. Rows with no years and no matches are global. | When upstream records a new data problem that touches a statement line. |
 | `year-status.csv` | Review status the code can't see. "Published" comes automatically from upstream's `revisions.csv`. | When upstream reviews a year. |
 | `reconciliation-steps.csv` | A plain label for each of upstream's reconciliation step ids (C01, J04 …), so steps with one purpose show as one bar in the walk. Amounts and reasons are upstream's. | When upstream adds a step id: the build prints it and shows it as "Other" until it has a label. |
+| `reserve-funds.csv` | Reserve funds that upstream's page gives in a sentence, not a table. Each has a quote, and is dropped when the quote leaves upstream's page. | When upstream traces a corporate draw in prose. |
 | `program-crosswalk.csv` | Approved program-name matches only (empty so far). Candidates are in `out/program-crosswalk.proposed.csv`. | Only with matches upstream has made. |
 
 ## The page
@@ -48,7 +49,8 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
 - Years, tiles, the program table and captions all take their years from the data. Don't hard-code years.
 - Signs in the page data: revenues and the operating surplus are positive; reserve draws show as a positive
   "Drawn from reserves".
-- The series color is the dataviz reference palette's slot 1: `#257de0` on light and `#338ced` on dark.
+- The series color is the dataviz reference palette's slot 1: `#257de0` on light and `#338ced` on dark. Slot 2, orange
+  (`#f47230` / `#e76624`), is only for "Programs" in the reserve draws charts.
   Both are validated, and an earlier custom teal failed the check.
 - Style: a sticky toolbar holds the section links and the amounts toggle. Figures use the sans font with lining,
   tabular digits (Georgia's old-style digits looked uneven); the serif is kept for the page title only.
@@ -61,11 +63,18 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
   ties in every year 2020 to 2026 (2021 includes the two Parking Authority lines). "As a flow" switches to a sankey:
   sources (surplus, reserve draws, Parking Authority lines) pool in one middle node, then split into the uses. Keep the
   pool: the data doesn't say which source paid for which use. Nodes get room for their labels; flows stay to scale.
-- "Who draws from reserves" (under the surplus waterfall, follows its year picker): the year's draws by program,
-  top 8 plus the rest, from `data/reserves.json`. Programs are named as that year's file names them (no matching
-  across years), and the build fails if the parts don't tie to the statement. Upstream's rows don't name the reserve
-  fund, only about 10 generic account labels; fund names exist only in the City's PDFs, so a by-fund view would mean
-  doing our own matching. Don't build one. The program detail also has a Reserves table (drawn / put in).
+- "Who draws from reserves" (under the surplus waterfall, follows its year picker), from `data/reserves.json`: stacked
+  columns by year, then the year's draws. Both split into "City-wide accounts" (rows whose `service` is the City's own
+  "Corporate Accounts": Non-Program Revenues, Non-Program Expenditures, Capital & Corporate Financing) and "Programs"
+  (top 8 plus the rest). Don't list the city-wide accounts as programs. Programs are named as that year's file names
+  them (no matching across years), and the build fails if the parts don't tie to the statement.
+- Selecting a city-wide account shows its reserve funds. Upstream's data rows don't name a fund, but its yearly pages
+  (`docs/{year}-budget-restated.md`, "What it holds" tables) trace some corporate rows to funds, and `bpa/funds.py`
+  reads those tables. They exist for 2019 to 2024, partly for 2025 (one sentence, in `registry/reserve-funds.csv`), and
+  not for 2026. New tables upstream are picked up by the daily build. A table that doesn't agree with the data is left out
+  and printed in the build log. Never match funds ourselves from the City's PDFs. The rest shows as "Not traced to a fund".
+  In `reserves.json`, kind `fund` rows are parts of kind `program` rows: never sum the two together.
+- The program detail also has a Reserves table (drawn / put in).
 - Program table has a trend column (every year, own scale from zero). It replaced the separate grid of program
   charts, which listed the same programs again.
 - Program table: columns sort (names A to Z first, numbers largest first). Selecting a program opens a detail row
