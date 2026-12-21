@@ -101,8 +101,9 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
 ## Open items (as of 2026-12-20)
 
 1. Upstream's all-years update (pbrief-009, output rebuilt 2026-12-20) settled H04, H05, H06 and H08, and those rows
-   are gone. Only H03 (program names) is open. Its final review and new spreadsheet revisions were still to come, so
-   figures may get small corrections. The page's "What isn't settled yet" block hides itself when nothing is pending.
+   are gone. Only H03 (program names) is open. Its final review passed and the new spreadsheet revisions are published
+   (2026-12-20). Upstream's next piece is a combined table of all years, which may bring the name matches. The
+   page's "What isn't settled yet" block hides itself when nothing is pending.
 2. Workflow actions are on Node 24 majors (checkout v7, setup-python v7, upload-pages-artifact v5, deploy-pages v5).
    upload-pages-artifact v4+ skips hidden files; `out/site` has none, so keep it that way.
 3. Built: the walk from the City's published totals (`data/walk.json`) and "What drove the change"

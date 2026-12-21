@@ -1,7 +1,8 @@
 """Attach known caveats to any output line, so a figure never travels without its warning.
 
 registry/caveats.csv: one row per caveat, with the years and the statement lines or
-programs it touches. Empty match columns mean "any". Seeded from upstream's
+programs it touches. Empty match columns mean "any". A trailing ";" in match_group also
+matches lines with no group, such as a total. Seeded from upstream's
 notes/known-data-problems.md and sessions/agenda.md; keep it in step with them.
 """
 from __future__ import annotations

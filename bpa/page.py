@@ -290,7 +290,8 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
         if c.pending or (c.years and not page_years & caveats._years(c.years)):
             continue
         notes.append({"id": c.caveat_id, "kind": "caveat", "years": c.years,
-                      "applies_to": " / ".join(filter(None, [c.match_item, c.match_group, c.match_program])) or "everything",
+                      "applies_to": " / ".join(filter(None, (", ".join(filter(None, m.split(";")))
+                                                              for m in (c.match_item, c.match_group, c.match_program)))) or "everything",
                       "text": c.caveat, "source": c.source})
     for p in review.pending().itertuples():
         if not p.public_text:
