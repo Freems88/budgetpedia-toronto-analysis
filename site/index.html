@@ -629,7 +629,11 @@ dash.draw('programs-table', (el) => {
     const label = r.program + ', ' + (m === 'nominal' ? 'as budgeted' : 'after inflation') + ': ' +
       ys.map((y) => y + ' ' + window.bp.fmt(r[m + '_' + y], 'nominal')).join('; ');
     // An open row already shows its years below, so it gets no hover tooltip.
-    const show = (ev) => { if (!window.bp.progOpen.has(r.program)) showProgTip(tip, r, ys, m, ev, tr); };
+    // The trend cell has its own one-year readout, so the row's card stays away while over it.
+    const show = (ev) => {
+      if (ev.target.closest?.('.bp-trend')) { tip.hidden = true; return; }
+      if (!window.bp.progOpen.has(r.program)) showProgTip(tip, r, ys, m, ev, tr);
+    };
     tr.addEventListener('pointerenter', show);
     tr.addEventListener('pointermove', show);
     tr.addEventListener('pointerleave', () => { tip.hidden = true; });
@@ -678,6 +682,23 @@ dash.draw('programs-table', (el) => {
     const lq = pts.at(-1);
     if (lq.v != null) tsv.append('circle').attr('cx', tx(lq.yr)).attr('cy', ty(lq.v)).attr('r', 2.5)
       .style('fill', estYears.has(lq.yr) ? 'var(--color-panel)' : dash.colors[0]).style('stroke', dash.colors[0]).style('stroke-width', 1.5);
+    // Hover: the nearest year's value, the same readout as the tiles and cards.
+    const tdot = tsv.append('circle').attr('r', 3).style('fill', dash.colors[0])
+      .style('stroke', 'var(--color-bg)').style('stroke-width', 1.5).style('display', 'none');
+    const stip = sparkTip();
+    tsv.append('rect').attr('width', TW).attr('height', TH).style('fill', 'transparent')
+      .on('pointermove', (ev) => {
+        const [px] = d3.pointer(ev);
+        const q = pts.reduce((a, b) => Math.abs(tx(b.yr) - px) < Math.abs(tx(a.yr) - px) ? b : a);
+        if (q.v != null) tdot.attr('cx', tx(q.yr)).attr('cy', ty(q.v)).style('display', null); else tdot.style('display', 'none');
+        stip.replaceChildren();
+        const b = document.createElement('b'); b.textContent = q.yr + ': ';
+        stip.append(b, q.v != null ? window.bp.fmt(q.v, 'nominal') + (estYears.has(q.yr) ? ' est.' : '') : 'not in this year');
+        stip.hidden = false;
+        stip.style.left = Math.min(ev.clientX + 12, innerWidth - stip.offsetWidth - 8) + 'px';
+        stip.style.top = (ev.clientY - stip.offsetHeight - 10) + 'px';
+      })
+      .on('pointerleave', () => { stip.hidden = true; tdot.style('display', 'none'); });
     if (open) {
       const dr = tb.insertRow(); dr.className = 'bp-detail';
       const dc = dr.insertCell(); dc.colSpan = cols.length;
