@@ -78,6 +78,12 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 .bp-controls button { font: inherit; font-size: var(--cds-font-size-caption); padding: var(--cds-pad-xs) var(--cds-pad-md); border: 1px solid var(--color-border-line); background: var(--color-panel); color: var(--color-fg); border-radius: 999px; cursor: pointer; }
 .bp-controls button[aria-pressed="true"] { background: var(--color-fg); color: var(--color-bg); border-color: var(--color-fg); }
 .bp-controls button:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
+/* Year pickers: one joined bar, so the years read as a single choice. Arrow keys step through them. */
+.bp-controls.bp-seg { display: flex; flex-wrap: nowrap; gap: 0; max-width: 32rem; }
+.bp-seg button { flex: 1 1 0; min-width: 0; padding-inline: var(--cds-pad-xs); border-radius: 0; margin-left: -1px; font-variant-numeric: lining-nums tabular-nums; }
+.bp-seg button:first-child { margin-left: 0; border-radius: 999px 0 0 999px; padding-left: var(--cds-pad-sm); }
+.bp-seg button:last-child { border-radius: 0 999px 999px 0; padding-right: var(--cds-pad-sm); }
+.bp-seg button[aria-pressed="true"], .bp-seg button:focus-visible { position: relative; z-index: 1; }
 .bp-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: var(--cds-gap-md); }
 .bp-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); position: relative; min-width: 0; }
 .bp-tile-label { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0; }
@@ -230,7 +236,7 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
     <p class="bp-lede bp-finding" data-draw="find-reserves" data-source="statement reserves"></p>
     <p class="bp-muted">The operating surplus isn't money left over. Council directs it to reserves and capital projects, and to repaying debt, net of what it draws back from reserves. Start from the surplus and follow each step: nothing is left at the end.</p>
     <div class="bp-sur-pick">
-      <div class="bp-controls" role="group" aria-label="Year" data-draw="sur-years" data-source="statement"></div>
+      <div class="bp-controls bp-seg" role="group" aria-label="Year (arrow keys step through years)" data-draw="sur-years" data-source="statement"></div>
       <div class="bp-controls" role="group" aria-label="Show as" data-draw="sur-view" data-source="statement"></div>
     </div>
     <div class="bp-card bp-wf-card bp-wf" data-draw="sur-wf" data-source="statement" id="surplus-waterfall" data-embeddable></div>
@@ -244,7 +250,7 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
   <section id="walk">
     <h2>From the City's budget to this one</h2>
     <p class="bp-muted">The City's budget file counts money moved between its own accounts, such as reserve draws and contributions, as revenue and expense, and it counts some amounts on both sides, such as charges between programs. Budgetpedia's restatement takes those out of the two lines in the steps below. Money moved between accounts reappears as the transfers under “Where the surplus goes”. Each bar is one kind of step; select it to read Budgetpedia's reason for each part. Amounts are as budgeted.</p>
-    <div class="bp-controls" role="group" aria-label="Year" data-draw="walk-years" data-source="walk"></div>
+    <div class="bp-controls bp-seg" role="group" aria-label="Year (arrow keys step through years)" data-draw="walk-years" data-source="walk"></div>
     <div class="bp-walk" data-draw="walk" data-source="walk" id="walk-panels" data-embeddable></div>
     <p class="bp-muted" data-draw="walk-foot" data-source="walk"></p>
   </section>
@@ -290,6 +296,16 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 
 <script>
 window.bp = window.bp || { measure: 'nominal' };
+
+// Year pickers: ←/→ step to the previous or next year, Home/End jump to the ends.
+window.bp.stepYear = function (e, el) {
+  const bs = [...el.querySelectorAll('button')];
+  const i = bs.indexOf(e.currentTarget);
+  const j = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: bs.length - 1 }[e.key];
+  if (j === undefined || !bs[j]) return;
+  e.preventDefault();
+  if (j !== i) bs[j].click();
+};
 
 window.bp.fmt = function (v, measure) {
   if (v == null || isNaN(v)) return '—';
@@ -873,6 +889,7 @@ dash.draw('prog-count', (el) => {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = y;
       b.setAttribute('aria-pressed', String(y === year()));
       b.addEventListener('click', () => { window.bp.walkYear = y; ['walk-years', 'walk', 'walk-foot'].forEach((n) => dash.draw(n)); el.querySelector('[aria-pressed="true"]')?.focus(); });
+      b.addEventListener('keydown', (e) => window.bp.stepYear(e, el));
       el.append(b);
     });
   });
@@ -1235,6 +1252,7 @@ dash.draw('rev-mix', (el) => {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = y;
       b.setAttribute('aria-pressed', String(y === year()));
       b.addEventListener('click', () => { window.bp.surYear = y; ['sur-years', 'sur-wf', 'sur-flow', 'sur-who'].forEach((n) => dash.draw(n)); el.querySelector('[aria-pressed="true"]')?.focus(); });
+      b.addEventListener('keydown', (e) => window.bp.stepYear(e, el));
       el.append(b);
     });
   });
