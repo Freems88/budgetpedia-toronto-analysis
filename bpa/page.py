@@ -196,6 +196,24 @@ def _reserves(repo: Path, years: list[int], nrows: pd.DataFrame, st: pd.DataFram
 REST = "Everything else"
 
 
+def _part_context(r: pd.DataFrame, year: int) -> dict:
+    """What other public documents say about a part, from registry/part-context.csv, by (group, label).
+
+    Each row is for one year and one program's amount in the part. It is left out, and the build says so,
+    when the page moves to another year or the amount no longer matches the data.
+    """
+    out = {}
+    for x in pd.read_csv(config.REGISTRY / "part-context.csv", dtype=str, keep_default_na=False, encoding="utf-8").itertuples():
+        hit = (r["item"] == "Expenses") & (r["group"] == x.group) & (r["part"] == x.label) & (r["program_canonical"] == x.program)
+        got = r.loc[hit, "value"].sum() / 1e6
+        if int(x.year) != year or abs(got - float(x.amount_millions)) > 0.051:
+            print(f"part-context.csv: left out the {x.year} note on '{x.label}': {x.program} is {got:,.1f}M in {year}, the note says {x.amount_millions}M.")
+            continue
+        links = [dict(zip(("label", "url"), q.split("|", 1))) for q in x.sources.split(";") if q]
+        out[(x.group, x.label)] = {"text": x.text, "sources": links}
+    return out
+
+
 def _latest(nrows: pd.DataFrame, year: int, st: pd.DataFrame, base: int, manifest: dict) -> dict:
     """The latest year only, every program: each Revenues and Expenses line by program, and for the
     expense lines also by what the money buys. One year needs no name matching, so nothing is left out.
@@ -217,6 +235,7 @@ def _latest(nrows: pd.DataFrame, year: int, st: pd.DataFrame, base: int, manifes
             print(f"expense-parts.csv: no {year} rows in {x.group} have {x.column} '{x.match}'.")
         r.loc[hit, "part"] = x.label
     notes = {(x.group, x.label): x.note for x in rules.itertuples() if x.note}
+    context = _part_context(r, year)
 
     s = st[st["year"] == year]
     want = s[s["level"] == "group"].set_index(["item", "group"])["value"]
@@ -235,13 +254,14 @@ def _latest(nrows: pd.DataFrame, year: int, st: pd.DataFrame, base: int, manifes
         rows.append({"year": year, "item": x.item, "group": x.group, "part": x.part, "program": x.program_canonical,
                      "corporate": bool(x.corporate), "nominal": _num(x.value), "real": _num(real),
                      "real_per_resident": _num(real / pop, 4), "estimated_real": est,
-                     "note": notes.get((x.group, x.part), "")})
+                     "note": notes.get((x.group, x.part), ""), "context": context.get((x.group, x.part))})
     return {
         "rows": rows,
         "meta": _meta(manifest, "output/{year}.normalized-budget.csv; output/{year}.statement.csv")
                 + [{"label": "Year", "value": f"{year} only. Programs as that year's file names them, all of them."},
                    {"label": "Lines", "value": "Statement group lines under Revenues and Expenses, except Internal charges. The parts add up to each statement line (checked at build)."},
                    {"label": "Parts", "value": "Plain labels for the City's category, sub-category and commitment item, from registry/expense-parts.csv. Upstream's groups are unchanged."},
+                   {"label": "context", "value": "What other public documents say about a part, with links, from registry/part-context.csv. Not Budgetpedia's."},
                    {"label": "City-wide accounts", "value": "corporate = the City's service column says 'Corporate Accounts'."}],
     }
 

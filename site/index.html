@@ -1562,6 +1562,12 @@ dash.draw('rev-mix', (el) => {
         box.append(line('summary', q.p, q.v, m, T, g.toLowerCase(), max, q.p === 'Everything else'));
         const body = document.createElement('div'); body.className = 'bp-acct-body';
         if (q.ps[0].note) say(body, q.ps[0].note);
+        const cx = q.ps[0].context;
+        if (cx) {
+          const p = say(body, cx.text + ' Sources: ');
+          cx.sources.forEach((s, i) => { const a = document.createElement('a'); a.href = s.url; a.textContent = s.label; p.append(i ? '; ' : '', a); });
+          p.append('.');
+        }
         programs(body, q.ps, m, q.v, 'this part', max, 8);
         box.append(body); c.append(box);
       });
