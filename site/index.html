@@ -590,7 +590,7 @@ window.bp.progSort = window.bp.progSort || { key: 'y1', dir: 'desc' };
 window.bp.progOpen = window.bp.progOpen || new Set();
 
 dash.draw('programs-table', (el) => {
-  const p = dash.data('programs'), c = dash.data('program_change');
+  const p = dash.data('programs'), c = dash.data('program_change'), pd = dash.data('program_detail');
   el.replaceChildren();
   if (p.status === 'error') { const cap = document.createElement('caption'); cap.textContent = 'This table couldn\u2019t load its data.'; el.append(cap); return; }
   if (p.status !== 'ok') return;
@@ -667,6 +667,12 @@ dash.draw('programs-table', (el) => {
     btn.addEventListener('click', (ev) => { ev.stopPropagation(); toggle(); });
     tr.addEventListener('click', toggle);
     td0.append(btn, desc);
+    // Notes that name this program, so a figure they explain is flagged before the row is opened.
+    [...new Set((pd.status === 'ok' ? pd.data : []).filter((x) => x.program === r.program).flatMap((x) => (x.caveats || '').split(';').filter(Boolean)))].forEach((x) => {
+      const n = document.createElement('a'); n.href = '#note-' + x; n.textContent = x; n.className = 'bp-sm-notes';
+      n.setAttribute('aria-label', 'Note ' + x + ' on ' + r.program);
+      n.addEventListener('click', (ev) => ev.stopPropagation()); td0.append(' ', n);
+    });
     tr.insertCell().textContent = window.bp.fmt(r[m + '_' + y0], 'nominal');
     tr.insertCell().textContent = window.bp.fmt(r[m + '_' + y1], 'nominal');
     const ch = cmap.get(r.program);

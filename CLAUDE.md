@@ -71,7 +71,9 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
 - Program table: columns sort (names A to Z first, numbers largest first). Selecting a program opens a detail row
   from `data/program_detail.json`: expenses by upstream's group, the program's own revenues, and expenses by the
   City's service names (not matched across years). It sums to the table's totals. Only caveats with a
-  `match_program` show in the detail, because a line-wide caveat is about rows that may be in any program.
+  `match_program` show in the detail, because a line-wide caveat is about rows that may be in any program. The same notes are linked beside the
+  program's name in the table. K15 (City Planning's 2026 drop) is ours, inferred from upstream's rows: drop it once upstream
+  matches those programs.
 - Program table: % bars are capped at 100%, with a › past that, and there's a dollar-change column beside them.
   That's because growth from small bases (Housing Secretariat, +6,000% from 2020) would otherwise set the scale.
 - "What drove the change" has an Expenses | Revenues | Net of program revenues toggle. Net is a program's expenses
