@@ -524,8 +524,8 @@ document.querySelectorAll('#measure button').forEach((btn) => {
       svg.append('text').attr('x', x(yr)).attr('y', H - 4).attr('text-anchor', i ? 'end' : 'start').text(yr);
     });
 
-    // Tooltip: nearest year.
-    const tip = document.createElement('div'); tip.className = 'bp-tip'; tip.hidden = true; c.append(tip);
+    // Tooltip: nearest year, the same pointer-following readout as the tiles and the program table.
+    const tip = sparkTip();
     const hl = svg.append('line').attr('y1', mt).attr('y2', H - mb).style('stroke', 'var(--cds-chart-reference)').style('display', 'none');
     svg.append('rect').attr('width', W).attr('height', H).style('fill', 'transparent')
       .on('pointermove', (ev) => {
@@ -534,11 +534,10 @@ document.querySelectorAll('#measure button').forEach((btn) => {
         hl.attr('x1', x(r.year)).attr('x2', x(r.year)).style('display', null);
         tip.replaceChildren();
         const yb = document.createElement('b'); yb.textContent = r.year + ': ';
-        tip.append(yb, window.bp.fmt(r[m], m) + (r.estimated_real && m !== 'nominal' ? ' (estimate)' : ''));
+        tip.append(yb, window.bp.fmt(r[m], m) + (r.estimated_real && m !== 'nominal' ? ' est.' : ''));
         tip.hidden = false;
-        const svgTop = svg.node().offsetTop;
-        const left = Math.min(Math.max(0, svg.node().offsetLeft + x(r.year) - tip.offsetWidth / 2), c.clientWidth - tip.offsetWidth);
-        tip.style.left = left + 'px'; tip.style.top = (svgTop - tip.offsetHeight - 4 + y(r[m])) + 'px';
+        tip.style.left = Math.min(ev.clientX + 12, innerWidth - tip.offsetWidth - 8) + 'px';
+        tip.style.top = (ev.clientY - tip.offsetHeight - 10) + 'px';
       })
       .on('pointerleave', () => { tip.hidden = true; hl.style('display', 'none'); });
   }
