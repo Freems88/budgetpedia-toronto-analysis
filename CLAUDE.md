@@ -77,6 +77,9 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
 - "What drove the change" has an Expenses | Revenues | Net of program revenues toggle. Net is a program's expenses
   less its own revenues (from `growth.json`, no new data). Property tax and other general revenue sit in the unmatched
   bar, so the page labels it "Renamed programs and general revenue" and says why it's large and negative.
+- Link preview card: `bpa/card.py` draws `out/site/assets/card.png` (1200×630) on every build from `statement.json`:
+  the latest year's revenue by source. It uses the font inside Pillow, so there is no font file to keep. The `og:` tags
+  in `site/index.html` need absolute URLs, so change them if the page moves. Apps cache previews, so old shares can lag.
 - Test locally with `python -m http.server 8765 --bind 127.0.0.1 --directory out/site`.
 - GitHub Pages caches about 10 minutes, so a fresh deploy can briefly look stale in a browser.
 - Credits in the page footer are required by the licences (Budgetpedia CC BY 4.0, Open Government

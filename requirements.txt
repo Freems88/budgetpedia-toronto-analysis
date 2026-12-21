@@ -1,1 +1,2 @@
 pandas>=2.2
+pillow>=10.1

@@ -14,7 +14,7 @@ from datetime import date
 
 import pandas as pd
 
-from . import caveats, checks, config, crosswalk, load, page, readiness, review
+from . import card, caveats, checks, config, crosswalk, load, page, readiness, review
 from .analyses import program_trends, statement_trends
 
 
@@ -74,6 +74,7 @@ def build(args: argparse.Namespace) -> int:
     site = out / "site"
     shutil.copytree(config.ROOT / "site", site)
     shutil.copytree(data_dir, site / "data")
+    card.draw(site / "data" / "statement.json", site / "assets" / "card.png")
     (site / "data" / "manifest.json").write_text(json.dumps(manifest, indent=2, default=str), encoding="utf-8")
     print(f"Wrote {out} for {years[0]}-{years[-1]} (upstream {manifest['upstream_commit']}). Checks passed: {ok}.")
     return 0

@@ -75,6 +75,7 @@ bpa/
     program_trends.py
   review.py        open upstream decisions → out/open-decisions/
   page.py          data files for the public page (published years only)
+  card.py          the link preview image, drawn from the page's data
 site/              the public page (index.html, assets/dash.js); data is added by the build
 artifact/          the same page as a claude.ai Data artifact (snapshot)
 registry/          hand-kept tables (judgements, not code)
