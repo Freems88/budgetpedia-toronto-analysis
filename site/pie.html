@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Pie View · Toronto's operating budget</title>
+<style>
+:root { color-scheme: light dark; --fg: #191919; --muted: #666; --bg: #fff; --a: #257de0; --b: #f47230; }
+@media (prefers-color-scheme: dark) { :root { --fg: #efefef; --muted: #9c9c9c; --bg: #191919; --a: #338ced; --b: #e76624; } }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 56rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; text-align: center; }
+h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; margin: 0 0 .5rem; }
+h2 { font-size: 1.25rem; margin: 3rem 0 .25rem; }
+p { color: var(--muted); line-height: 1.5; margin: 0 auto .75rem; max-width: 40rem; }
+a { color: var(--fg); }
+svg { display: block; width: 100%; height: auto; margin: 0 auto; }
+path, circle { stroke: var(--bg); }
+button { font: inherit; color: var(--fg); background: none; border: 1px solid var(--muted); border-radius: 8px; padding: .5rem 1rem; cursor: pointer; }
+#count { position: fixed; right: .75rem; bottom: .75rem; display: flex; align-items: center; gap: .4rem; background: var(--bg); border: 1px solid var(--muted); border-radius: 99px; padding: .25rem .75rem .25rem .35rem; font-size: .8125rem; }
+#tip { position: fixed; z-index: 2; width: 11rem; pointer-events: none; background: var(--bg); border: 1px solid var(--muted); border-radius: 12px; padding: .5rem; text-align: center; font-size: .8125rem; }
+#tip svg { width: 8rem; }
+path[data-s]:hover, circle[data-s]:hover { filter: brightness(1.25); }
+#rain { position: fixed; left: .75rem; bottom: .75rem; background: var(--bg); font-size: .8125rem; padding: .25rem .75rem; border-radius: 99px; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 4; cursor: pointer; }
+#count svg { width: 1.25rem; margin: 0; }
+</style>
+</head>
+<body>
+<main>
+  <p><a href="./">← Back to the version you can read</a></p>
+  <h1>Pie View</h1>
+  <p>Every chart on this page is a pie chart. So are the charts inside the charts. There are no labels, because there is no room, because of the pies.</p>
+  <div id="pies"><p>Baking…</p></div>
+  <p style="margin-top:3rem"><button id="more" type="button">More pie</button></p>
+  <p style="margin-top:2rem;font-size:.8125rem">The numbers are real, not that you can tell. Restated budgets: Budgetpedia (Henrik Bechmann), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Contains information licensed under the <a href="https://open.toronto.ca/open-data-licence/">Open Government Licence – Toronto</a>. Neither the City of Toronto nor Budgetpedia has reviewed or endorsed this page, and frankly who could blame them.</p>
+</main>
+<div id="count"></div>
+<button id="rain" type="button">You win</button>
+<div id="tip" hidden></div>
+<script>
+(async () => {
+  const root = document.getElementById('pies');
+  let data;
+  try { data = (await (await fetch('data/latest.json')).json()).rows; }
+  catch (e) { root.innerHTML = '<p>The pies failed to load. Arguably an improvement.</p>'; return; }
+
+  const year = data[0].year;
+  const total = (rows) => rows.reduce((s, r) => s + r.nominal, 0);
+  // Positive sums by key, largest first: a pie cannot show a negative amount.
+  const by = (rows, key) => Object.entries(rows.reduce((m, r) => (m[r[key]] = (m[r[key]] || 0) + r.nominal, m), {}))
+    .filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const exp = data.filter((r) => r.item === 'Expenses');
+  const groups = by(exp, 'group');
+  const programs = by(exp, 'program');
+
+  const color = (i) => 'color-mix(in srgb, var(' + (i % 2 ? '--b' : '--a') + '), var(--bg) ' + ((i >> 1) % 4) * 18 + '%)';
+  let baked = 0;
+
+  // One pie. `fill(i, x, y, r)` may return markup to put in the middle of slice i.
+  function pie(values, x, y, r, fill, shift = 0) {
+    baked++;
+    const sum = values.reduce((a, b) => a + b, 0);
+    let at = 0, out = '', extra = '';
+    values.forEach((v, i) => {
+      const a0 = at / sum * 2 * Math.PI, share = v / sum;
+      at += v;
+      const a1 = at / sum * 2 * Math.PI, mid = (a0 + a1) / 2;
+      const p = (a) => (x + r * Math.sin(a)) + ' ' + (y - r * Math.cos(a));
+      out += share > .999
+        ? `<circle cx="${x}" cy="${y}" r="${r}" style="fill:${color(i + shift)}" data-s="${share}" data-c="${i + shift}"/>`
+        : `<path d="M${x} ${y}L${p(a0)}A${r} ${r} 0 ${share > .5 ? 1 : 0} 1 ${p(a1)}Z" stroke-width="${Math.min(1.5, r / 40)}" style="fill:${color(i + shift)}" data-s="${share}" data-c="${i + shift}"/>`;
+      if (fill) extra += fill(i, x + r * .62 * Math.sin(mid), y - r * .62 * Math.cos(mid), r, share);
+    });
+    return out + extra;
+  }
+  const svg = (w, h, body, label) => `<svg viewBox="0 0 ${w} ${h}" style="max-width:${w}px" role="img" aria-label="${label}">${body}</svg>`;
+  const section = (title, text, chart) => root.insertAdjacentHTML('beforeend', `<section><h2>${title}</h2><p>${text}</p>${chart}</section>`);
+  const values = (pairs) => pairs.map((d) => d[1]);
+  const inside = (name) => values(by(exp.filter((r) => r.group === name), 'program'));
+
+  root.innerHTML = '';
+
+  section('1. A pie', `Toronto's ${year} operating expenses, by kind. Enjoy it. This is the last one that works.`,
+    svg(320, 320, pie(values(groups), 160, 160, 155), 'A pie chart'));
+
+  section('2. A pie with pies on it', 'Each slice now has a pie showing which programs are in that slice. You are welcome.',
+    svg(600, 600, pie(values(groups), 300, 300, 295, (i, x, y, r, share) =>
+      pie(inside(groups[i][0]), x, y, Math.max(9, Math.min(r * .3, r * share * 1.2)), null, i + 1)), 'A pie chart with pie charts on its slices'));
+
+  const wheel = groups.map((g, i) => {
+    const a = i / groups.length * 2 * Math.PI, x = 350 + 255 * Math.sin(a), y = 350 - 255 * Math.cos(a);
+    return pie(inside(g[0]), x, y, 85, (j, px, py, r, share) =>
+      share > .04 ? pie(groups.map((d) => d[1]), px, py, r * Math.min(.24, share), (k, qx, qy, qr, s) =>
+        s > .1 ? pie(values(programs), qx, qy, qr * .22) : '', j) : '', i);
+  }).join('');
+  section('3. Pies on pies, arranged in a pie', 'The small pies have smaller pies, which have pies. The smallest ones are the whole budget again, for context.',
+    svg(700, 700, pie(groups.map(() => 1), 350, 350, 120) + wheel, 'Many pie charts arranged in a circle'));
+
+  section('4. Every program gets a pie', `All ${programs.length} of them, sorted by size. All drawn the same size, so you cannot tell.`,
+    svg(700, Math.ceil(programs.length / 10) * 70, programs.map(([name], i) =>
+      `<g data-name="${name.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}">` +
+      pie(values(by(exp.filter((r) => r.program === name), 'group')), 35 + (i % 10) * 70, 35 + Math.floor(i / 10) * 70, 31) + '</g>').join(''),
+      'One small pie chart per program'));
+
+  section('5. Usefulness of this page', 'A breakdown.',
+    svg(240, 240, pie([1], 120, 120, 115, () => '', 1), 'A pie chart that is entirely one colour') + '<p>■ Not useful (100%)</p>');
+
+  const count = () => document.getElementById('count').innerHTML =
+    svg(20, 20, '<circle cx="10" cy="10" r="9" style="fill:var(--b)"/><path d="M10 10V1A9 9 0 0 1 17.8 5.5Z" style="fill:var(--a)"/>', '') +
+    `${baked.toLocaleString('en-CA')} pies and counting`;
+  count();
+
+  // The tooltip: a pie of the slice you are on, with a pie of the same thing on it, and a pie on that.
+  const tip = document.getElementById('tip');
+  const show = (e) => {
+    if (e.target.closest('#tip')) return;
+    const t = e.target.closest('[data-s]');
+    if (!t) { tip.hidden = true; return; }
+    if (t !== tip.of) {
+      const share = +t.dataset.s, c = +t.dataset.c, name = t.closest('[data-name]');
+      const pct = share > .999 ? '100' : share < .001 ? 'under 0.1' : (share * 100).toFixed(1);
+      const slice = [share, 1 - share];
+      tip.innerHTML = svg(120, 120, pie(slice, 60, 60, 58, (i, x, y, r) => i ? '' :
+        pie(slice, 60, 74, 24, (j, px, py) => j ? '' : pie(slice, px, py, 7, null, c), c), c), 'A pie chart about a pie slice') +
+        '<div></div>';
+      tip.lastChild.textContent = (name ? name.dataset.name + ': ' : '') + pct + '% of this pie. Here it is again as a pie.';
+      tip.of = t;
+      count();
+    }
+    tip.hidden = false;
+    tip.style.left = Math.max(4, Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 4)) + 'px';
+    tip.style.top = (e.clientY + 14 + tip.offsetHeight > innerHeight ? Math.max(4, e.clientY - 14 - tip.offsetHeight) : e.clientY + 14) + 'px';
+  };
+  addEventListener('pointermove', show);
+  addEventListener('pointerdown', show);
+  addEventListener('scroll', () => tip.hidden = true, { passive: true });
+
+  // The solitaire win: pies bounce across the screen and are never cleared, so they leave trails. Click or Esc ends it.
+  let stop = null;
+  function cascade() {
+    if (stop) return;
+    const cv = document.body.appendChild(document.createElement('canvas')), g = cv.getContext('2d');
+    const W = cv.width = innerWidth, H = cv.height = innerHeight, css = getComputedStyle(document.documentElement);
+    const colors = ['--a', '--b'].map((n) => css.getPropertyValue(n)), edge = css.getPropertyValue('--bg'), shares = values(groups), sum = total(exp);
+    let flying = null, launched = 0, frame;
+    stop = () => { cancelAnimationFrame(frame); cv.remove(); stop = null; };
+    cv.onclick = stop;
+    const step = () => {
+      for (let k = 0; k < 2; k++) {
+        if (!flying) {
+          if (launched === 40) return;
+          flying = { x: W * (.15 + .7 * Math.random()), y: H * .2 * Math.random(), vx: (Math.random() < .5 ? -1 : 1) * (2 + 4 * Math.random()), vy: -6 * Math.random(), r: 22 + 20 * Math.random() };
+          launched++; baked++; count();
+        }
+        const f = flying;
+        f.x += f.vx; f.y += f.vy; f.vy += .5;
+        if (f.y > H - f.r) { f.y = H - f.r; f.vy *= -.83; }
+        let a = -Math.PI / 2;
+        shares.forEach((v, i) => {
+          const b = a + v / sum * 2 * Math.PI;
+          g.beginPath(); g.moveTo(f.x, f.y); g.arc(f.x, f.y, f.r, a, b); g.closePath();
+          g.fillStyle = colors[i % 2]; g.globalAlpha = 1; g.fill();
+          g.strokeStyle = edge; g.stroke();
+          a = b;
+        });
+        if (f.x < -f.r || f.x > W + f.r) flying = null;
+      }
+      frame = requestAnimationFrame(step);
+    };
+    step();
+  }
+  addEventListener('keydown', (e) => e.key === 'Escape' && stop && stop());
+  document.getElementById('rain').addEventListener('click', cascade);
+
+  // Each press adds a ring of pies made of pies, one level deeper than the last, up to what a phone can survive.
+  let depth = 1;
+  document.getElementById('more').addEventListener('click', (e) => {
+    depth++;
+    const nest = (x, y, r, d, shift) => pie(values(groups), x, y, r,
+      d > 1 ? (i, px, py) => i < 3 ? nest(px, py, r * [.34, .26, .18][i], d - 1, shift + i + 1) : '' : null, shift);
+    section(`${depth + 4}. More pie`, `${depth} pies deep.`, svg(600, 600, nest(300, 300, 295, depth, depth), 'Pie charts nested inside pie charts'));
+    if (depth === 6) { e.target.disabled = true; e.target.textContent = 'There is no more pie'; setTimeout(cascade, 900); }
+    count();
+  });
+})();
+</script>
+</body>
+</html>
