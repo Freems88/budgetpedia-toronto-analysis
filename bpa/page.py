@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import caveats, config, crosswalk, funds, load, readiness, review
+from . import caveats, config, crosswalk, funds, load, positions, readiness, review
 from .analyses import statement_trends
 
 # How each statement line is shown. Sign: positive = money in the direction the label says.
@@ -361,6 +361,14 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
     growth = _growth(nrows, set(by_prog.index), years, st, cpi, base, manifest)
     reserves = _reserves(repo, years, nrows, st, base, manifest)
     latest = _latest(nrows, last, st, base, manifest)
+    staff = {
+        "rows": positions.build(repo, nrows, years),
+        "meta": _meta(manifest, "data/summaries/{year}.staff-positions.csv")
+                + [{"label": "Rows", "value": "kind 'total' and 'book only', as upstream says to add up. 'change' and 'repeat' rows are left out."},
+                   {"label": "Basis", "value": "approved = Council's decision; recommended = staff's figure from before it (2023); book estimate = the budget book's total, where the decision gives none."},
+                   {"label": "Split", "value": "operating and capital are empty where the City doesn't state them."},
+                   {"label": "positions.py", "value": Path(positions.__file__).read_text(encoding="utf-8"), "type": "code", "lang": "python"}],
+    }
 
     page_years = set(years)
     notes = []
@@ -380,6 +388,6 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
 
     d = out / "page"
     d.mkdir(parents=True, exist_ok=True)
-    for name, doc in (("statement", statement_doc()), ("programs", programs), ("program_detail", detail), ("walk", walk), ("growth", growth), ("reserves", reserves), ("latest", latest), ("notes", notes_doc)):
+    for name, doc in (("statement", statement_doc()), ("programs", programs), ("program_detail", detail), ("walk", walk), ("growth", growth), ("reserves", reserves), ("latest", latest), ("positions", staff), ("notes", notes_doc)):
         (d / f"{name}.json").write_text(json.dumps(doc, indent=1, allow_nan=False), encoding="utf-8")
     return d

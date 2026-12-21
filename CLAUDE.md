@@ -80,6 +80,12 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
   (federal, provincial, user fees), "What's inside each kind" (parts of the three large expense groups, each opening to its
   programs), and the program table's default "All programs" view. One year needs no name matching, so nothing waits on H03.
   Don't extend these across years: the City's labels and program names change. City-wide accounts are listed but tagged.
+- Staff positions (`bpa/positions.py`, `data/positions.json`), from upstream's `data/summaries/{year}.staff-positions.csv`: a
+  column in the "All programs" view and a section in each program's detail. Add up only `total` and `book only` rows.
+  A row is tied to a program only by an identical name (Council's or upstream's `book_program`); the TTC's two lines share
+  one figure. 2023 is staff's recommendation. Compare totals across years, never the operating or capital split. Counts
+  only: cost per position is upstream's planned measure, so don't build one. The 2019 to latest sentence leaves out the
+  conservation authority, which only 2019 counts.
 - The program table's "Change since" view is the older one, with only the programs named the same in every year. In
   `program_detail.json` those have every year, and all other programs have the latest year only.
 - Program table has a trend column (every year, own scale from zero). It replaced the separate grid of program
