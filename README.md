@@ -69,6 +69,7 @@ bpa/
   measures.py      constant dollars, per resident, YoY, shares (estimated CPI/population are labelled)
   crosswalk.py     match programs and services across years by upstream's approved codes
   groups.py        who runs each program, and rates or taxes, from upstream's approved groupings
+  functions.py     what the money is for, from upstream's approved groupings of services
   labels.py        rows whose label doesn't say what the money is for
   caveats.py       attach caveat ids to output lines
   analyses/

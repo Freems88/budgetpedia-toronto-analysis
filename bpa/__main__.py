@@ -6,6 +6,7 @@ manifest naming the upstream commit and each year's produced_on date.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import shutil
 import sys
@@ -71,6 +72,13 @@ def build(args: argparse.Namespace) -> int:
     site = out / "site"
     shutil.copytree(config.ROOT / "site", site)
     shutil.copytree(data_dir, site / "data")
+    # A browser may keep an old dash.js after a deploy, and an old one doesn't load newer data files.
+    # So the page asks for it by its content.
+    dash, index = site / "assets" / "dash.js", site / "index.html"
+    html, link = index.read_text(encoding="utf-8"), 'src="assets/dash.js"'
+    if html.count(link) != 1:
+        raise ValueError("site/index.html: expected one link to assets/dash.js.")
+    index.write_text(html.replace(link, f'src="assets/dash.js?v={hashlib.sha256(dash.read_bytes()).hexdigest()[:8]}"'), encoding="utf-8")
     card.draw(site / "data" / "statement.json", site / "assets" / "card.png")
     (site / "data" / "manifest.json").write_text(json.dumps(manifest, indent=2, default=str), encoding="utf-8")
     print(f"Wrote {out} for {years[0]}-{years[-1]} (upstream {manifest['upstream_commit']}). Checks passed: {ok}.")

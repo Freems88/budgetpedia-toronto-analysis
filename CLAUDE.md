@@ -67,6 +67,13 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
   in the last row.
 - "Where the money comes from" leads with the latest year's sources on one shared scale with their shares; the
   own-scale cards follow as "Each source over time". The breakdown of all other revenue comes last there, because it is the small mixed line.
+- "Where the money goes" (`bpa/functions.py`, `data/functions.json`, the latest year upstream has grouped) leads the expenses section with expenses by kind of
+  service, in either of upstream's approved groupings (`mappings/lens-groupings.csv`, `service-functions.*.csv`), joined by service code.
+  toronto.ca's menu comes first because its headings are plain; Budgetpedia's own groups are the other button. It adds up to the
+  statement at build. Groups under 1% are folded into "Smaller groups". "What it buys" (expenses by kind) and "What's inside each
+  kind" follow. Earlier years need upstream to group their services first. Don't place services ourselves.
+- The World Cup sentence in `find-services` appears only while a group is named for it, and links K23. Drop K23 from the sentence if the id changes.
+- The build adds a content hash to the page's `dash.js` link, because a browser that kept an old `dash.js` left new sections blank.
 - "What's in all other revenue" (`data/other_revenue.json`): the parts of that line, latest year as bars with the first year's
   amount beside them. It can go across years because it uses upstream's own grouping rules, not the City's labels.
 - "Parking tickets" (`bpa/parking.py`, `data/parking.json`) is a closed block under "What's in all other revenue", not in the menu;
@@ -184,8 +191,9 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
    On 2026-12-22 upstream approved codes for services and for the City's categories, staff-position matches, trend notes
    (`mappings/trend-notes.csv`), and groupings by function for 2026. We use the service codes and the staff matches. K10, K12 and
    K13 say what the trend notes say; its internal charges note doesn't touch our program tables, which leave those charges out.
-   Its dashboard is built but not deployed. Under way there (cbrief-040): trend notes for services, whose wording isn't approved
-   yet, and two more moved services, which reach us through `program-scope-changes.csv`. Its CLAUDE.md now says to keep
+   Its dashboard is built but not deployed. Five trend notes for services and programs (cbrief-040: conservation authority, engineering
+   review, environment and energy, technology services, public health) are proposed, not approved, so we don't use their wording.
+   K23 (World Cup) and K24 (housing grants) come from its known-data-problems. Its CLAUDE.md now says to keep
    `output/` and `mappings/` stable because our page reads them.
    The page's "What isn't settled yet" and "Left out for now" blocks hide themselves when empty.
 2. Workflow actions are on Node 24 majors (checkout v7, setup-python v7, upload-pages-artifact v5, deploy-pages v5).
@@ -193,6 +201,5 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
 3. Built: the walk from the City's published totals (`data/walk.json`) and "What drove the change"
    (`data/growth.json`: each Revenues/Expenses group line by program, with programs not in every year summed into one row).
    The build fails if either doesn't tie to the statement. The bar for programs not in every year is about $0.28B of
-   2020→2026 expense growth, down from about $1.9B before upstream's program codes. No functional view yet:
-   upstream approved its groupings on 2026-12-22 (`mappings/lens-groupings.csv`, `service-functions.*.csv`), for 2026 only. One
-   built on those files would keep the one rule; one with our own groupings would break it.
+   2020→2026 expense growth, down from about $1.9B before upstream's program codes. The functional view, from
+   upstream's groupings approved on 2026-12-22, leads the expenses section.

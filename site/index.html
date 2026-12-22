@@ -278,9 +278,14 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
   </section>
 
   <section id="expenses">
-    <h2>What it pays for</h2>
+    <h2>Where the money goes</h2>
+    <p class="bp-lede bp-finding" data-draw="find-services" data-source="functions"></p>
+    <p class="bp-muted">Expenses by the kind of service they pay for, on one shared scale. Select a group to see its services and the City program that runs each one.</p>
+    <div class="bp-controls" role="group" aria-label="Group services" data-draw="fn-view" data-source="functions"></div>
+    <div data-draw="fn-groups" data-source="functions" id="expenses-services" data-embeddable></div>
+    <h3 class="bp-subhead">What it buys</h3>
     <p class="bp-lede bp-finding" data-draw="find-expenses" data-source="statement"></p>
-    <p class="bp-muted">Expenses by kind. Charges between City divisions cancel out to about zero and aren't drawn. Offsets are recoveries and discounts that lower expenses.</p>
+    <p class="bp-muted">The same expenses by kind, such as staff and supplies, contracts, or grants. Each chart has its own scale, starting at zero. Charges between City divisions cancel out to about zero and aren't drawn. Offsets are recoveries and discounts that lower expenses.</p>
     <div class="bp-grid" data-draw="grid-expenses" data-source="statement line_change" id="expenses-grid" data-embeddable></div>
     <h3 class="bp-subhead">What’s inside each kind, <span data-draw="last-year">—</span></h3>
     <p class="bp-muted">The three largest kinds, split by the City’s own labels in plainer words. Each has its own scale. Select a part to see which programs spend it. Only the latest year is shown, because the City’s labels change between years.</p>
@@ -312,7 +317,7 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
   <section id="who">
     <h2>Who runs it</h2>
     <p class="bp-lede bp-finding" data-draw="find-who" data-source="organization"></p>
-    <p class="bp-muted">City divisions, by the area of the City they belong to, and agencies such as the TTC and the police. Each bar is a year’s expenses. The grey part is covered by the group’s own revenues: fares, fees and money from other governments. The blue part is what is left for property tax, land transfer tax and the City’s other general revenue and reserves. Select a group to see its programs.</p>
+    <p class="bp-muted">Most of the same expenses, this time by who is in charge of them: City divisions, by the area of the City they belong to, and agencies such as the TTC and the police. Each bar is a year’s expenses. The grey part is covered by the group’s own revenues: fares, fees and money from other governments. The blue part is what is left for property tax, land transfer tax and the City’s other general revenue and reserves. Select a group to see its programs.</p>
     <div data-draw="who-runs" data-source="organization" id="who-runs" data-embeddable></div>
   </section>
 
@@ -377,6 +382,7 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
     <p>The restated budgets come from <a href="https://github.com/HenrikBechmann/budgetpedia-toronto">Budgetpedia Toronto</a> (<a href="https://budgetpedia.ca/">budgetpedia.ca</a>), which explains every change it makes to the City's figures. This page only reads its output files, checks that each statement line equals the sum of its rows, and adds inflation and population adjustments. Only years with a published Budgetpedia spreadsheet are shown.</p>
     <ul>
       <li>"After inflation" uses the Toronto consumer price index, in dollars of the latest year Statistics Canada has published. "Per resident" uses the City's population. A budget year with no published index or population yet uses the latest values and is marked "est."</li>
+      <li>Services are grouped with <a href="https://github.com/HenrikBechmann/budgetpedia-toronto/blob/main/mappings/lens-groupings.csv">Budgetpedia’s tables</a>, which place each of the City’s services under a heading of toronto.ca’s menu and in one of Budgetpedia’s own groups.</li>
       <li>Programs are matched across years with <a href="https://github.com/HenrikBechmann/budgetpedia-toronto/blob/main/mappings/codes.programs.csv">Budgetpedia’s program codes</a>, which follow a City unit when it is renamed. Services that moved between programs stay where each year’s budget put them, with a note.</li>
     </ul>
     <p>Restated budgets: Budgetpedia (Henrik Bechmann), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. This page rearranges and adjusts them as described above. Contains information licensed under the <a href="https://open.toronto.ca/open-data-licence/">Open Government Licence – Toronto</a>. Price index and population adapted from Statistics Canada tables 18-10-0005-01 and 17-10-0155-01, under the Statistics Canada Open Licence; this does not constitute an endorsement by Statistics Canada. Neither the City of Toronto nor Budgetpedia has reviewed or endorsed this page.</p>
@@ -468,7 +474,7 @@ document.querySelectorAll('#measure button').forEach((btn) => {
     document.querySelectorAll('#measure button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
     ['tile-rev', 'tile-exp', 'tile-sur', 'tile-rev-change', 'tile-exp-change', 'tile-sur-change',
      'tile-rev-spark', 'tile-exp-spark', 'tile-sur-spark', 'rev-mix', 'rev-other', 'park', 'sur-wf', 'sur-flow', 'sur-by', 'who-runs', 'res-time', 'sur-who',
-     'grid-revenues', 'grid-expenses', 'grid-transfers', 'programs-table', 'money-to', 'exp-inside', 'labels-other', 'labels-more', 'growth-sentence', 'growth-chart'].forEach((n) => dash.draw(n));
+     'grid-revenues', 'grid-expenses', 'grid-transfers', 'programs-table', 'money-to', 'fn-groups', 'exp-inside', 'labels-other', 'labels-more', 'growth-sentence', 'growth-chart'].forEach((n) => dash.draw(n));
   });
 });
 </script>
@@ -1787,6 +1793,61 @@ dash.draw('rev-mix', (el) => {
     const left = d3.rollups(ex.filter((r) => !r.part), (v) => d3.sum(v, (r) => r[m]), (r) => r.group).map(([g, v]) => g.toLowerCase() + ' (' + amt(v, m) + ')');
     say(el, (m === 'nominal' ? 'As budgeted.' : m === 'real' ? 'After inflation.' : 'Per resident, after inflation.') +
       ' Shares are of each kind, and inside an opened part, of that part. These three are ' + d3.format('.0%')(d3.sum(groups, (q) => q.T) / all) + ' of expenses.' + (left.length ? ' The rest is ' + left.join(' and ') + '.' : ''));
+  });
+
+  // Expenses by kind of service, in either of upstream's two groupings. Latest year only.
+  const FN = [['city', 'By toronto.ca\u2019s menu'], ['budgetpedia', 'By Budgetpedia\u2019s groups']];
+  const CITYWIDE = 'Corporate accounts', cityName = (g) => (g === CITYWIDE ? 'City-wide accounts, such as debt interest' : g);
+  function byService(k) {
+    const d = dash.data('functions'); if (d.status !== 'ok' || !d.data.length) return null;
+    const groups = (m) => d3.groups(d.data, (r) => r.groups[k]).map(([g, rs]) => ({ g, rs, v: d3.sum(rs, (r) => r[m]) })).sort((a, b) => b.v - a.v);
+    return { year: d.data[0].year, est: d.data[0].estimated_real, all: d.data, groups };
+  }
+  dash.draw('find-services', (el) => {
+    const o = byService('city'); el.textContent = ''; if (!o) return;
+    const f = (v) => window.bp.fmt(v, 'nominal'), T = d3.sum(o.all, (r) => r.nominal);
+    const gs = o.groups('nominal').filter((q) => q.g !== CITYWIDE), [a, b, c] = gs; if (!c) return;
+    const low = (s) => s.toLowerCase().replace(/ & /g, ' and ');
+    const lead = d3.greatest(d3.rollups(a.rs, (v) => d3.sum(v, (r) => r.nominal), (r) => r.program), (r) => r[1]);
+    let t = 'The largest share of ' + o.year + ' expenses, ' + pc(a.v, T) + ', goes to ' + low(a.g) + ': ' + f(a.v) + ', of which ' + f(lead[1]) + ' is ' + lead[0] + '. ' +
+      'Next are ' + low(b.g) + ' (' + pc(b.v, T) + ') and ' + low(c.g) + ' (' + pc(c.v, T) + ').';
+    const cup = gs.find((q) => /World Cup/.test(q.g));
+    el.append(t);
+    if (cup) {
+      const n = document.createElement('a'); n.href = '#note-K23'; n.textContent = 'K23';
+      el.append(' The FIFA World Cup, a one-time event, is ' + f(cup.v) + ' (', n, ').');
+    }
+    el.append(' Amounts as budgeted.');
+  });
+  dash.draw('fn-view', (el) => {
+    const d = dash.data('functions'); el.replaceChildren(); if (d.status !== 'ok' || !d.data.length) return;
+    const cur = window.bp.fnView || 'city';
+    FN.filter(([k]) => d.data[0].groups[k]).forEach(([k, label]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.setAttribute('aria-pressed', String(k === cur));
+      b.addEventListener('click', () => { window.bp.fnView = k; dash.draw('fn-view'); dash.draw('fn-groups'); el.querySelector('[aria-pressed="true"]')?.focus(); });
+      el.append(b);
+    });
+  });
+  dash.draw('fn-groups', (el) => {
+    const k = window.bp.fnView || 'city', o = byService(k); el.replaceChildren();
+    if (!o) { if (dash.data('functions').status === 'error') el.textContent = 'This chart couldn\u2019t load its data.'; return; }
+    const m = window.bp.measure, T = d3.sum(o.all, (r) => r[m]), gs = o.groups(m), max = gs[0].v, c = card(el);
+    c.append(line('div', 'Expenses, ' + o.year, T, m, T, 'expenses', null, false, o.est && m !== 'nominal' ? ' est.' : ''));
+    const box = (parent, key, label, v, soft, fill) => {
+      const b = document.createElement('details'), id = 'fn|' + k + '|' + key; b.className = 'bp-acct'; b.open = opened.has(id);
+      b.addEventListener('toggle', () => { opened[b.open ? 'add' : 'delete'](id); });
+      const body = document.createElement('div'); body.className = 'bp-acct-body'; fill(body);
+      b.append(line('summary', label, v, m, T, 'expenses', max, soft), body); parent.append(b);
+    };
+    // Shares stay shares of all expenses at every level, so an opened line can be read against the lines above it.
+    const group = (parent, q) => box(parent, q.g, cityName(q.g), q.v, q.g === CITYWIDE, (body) =>
+      programs(body, q.rs.map((r) => ({ ...r, corporate: false, program: r.service === r.program ? r.service : r.service + ' (' + r.program + ')' })), m, T, 'expenses', max, 8));
+    const small = gs.filter((q) => q.v < T / 100), many = small.length > 2;
+    gs.filter((q) => !many || !small.includes(q)).forEach((q) => group(c, q));
+    if (many) box(c, 'small', 'Smaller groups (' + small.length + ')', d3.sum(small, (q) => q.v), true, (body) => small.forEach((q) => group(body, q)));
+    say(el, (m === 'nominal' ? 'As budgeted.' : m === 'real' ? 'After inflation.' : 'Per resident, after inflation.') + ' Shares are of all expenses. ' +
+      (k === 'city' ? 'The groups are the headings of toronto.ca\u2019s menu. Budgetpedia decided which services go under each.' : 'The groups are Budgetpedia\u2019s own.') +
+      ' Whole services are placed, so a service that does two things is counted in one group.');
   });
 
   // Labels that don't say what the money is for. "Other Expenses" by program, then the other labels.
