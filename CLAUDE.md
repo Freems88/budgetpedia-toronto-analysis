@@ -75,7 +75,8 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
 - Links to upstream's page and Google Sheet per year (`data/links.json`) come from its README's list.
 - Labels with a stray "z" or "x" in front are cleaned on load (`_display_labels` in `bpa/load.py`) from upstream's approved
   `mappings/display-labels.csv`. Don't clean labels ourselves.
-- "Where the surplus goes" leads with a waterfall per year: surplus, minus each use, plus reserve draws, to $0. It
+- "Where the surplus goes" leads with a waterfall per year: surplus, plus reserve draws, an "Available to use"
+  subtotal, then each use, to $0. "Put into reserves" goes last so it doesn't read as the same money as the draws. It
   takes every Internal transfers item except the two net lines, with "Contributions from reserves" added back; that
   ties in every year 2020 to 2026 (2021 includes the two Parking Authority lines). "As a flow" switches to a sankey:
   sources (surplus, reserve draws, Parking Authority lines) pool in one middle node, then split into the uses. Keep the

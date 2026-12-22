@@ -289,7 +289,7 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
   <section id="surplus">
     <h2>Where the surplus goes</h2>
     <p class="bp-lede">The operating surplus isn't money left over. Council directs it to reserves and capital projects, and to repaying debt, net of what it draws back from reserves.</p>
-    <p class="bp-muted">Start from the surplus and follow each step: nothing is left at the end.</p>
+    <p class="bp-muted">Start from the surplus, add what is drawn from reserves, then follow each use: nothing is left at the end.</p>
     <div class="bp-sur-pick">
       <div class="bp-controls bp-seg" role="group" aria-label="Year (arrow keys step through years)" data-draw="sur-years" data-source="statement"></div>
       <div class="bp-controls" role="group" aria-label="Show as" data-draw="sur-view" data-source="statement"></div>
@@ -1849,8 +1849,16 @@ dash.draw('rev-mix', (el) => {
 (function () {
   const SKIP = new Set(['Net reserves', 'Net internal transfers']);
   const FROM = 'Contributions from reserves';  // money drawn back into the operating budget
+  const TO = 'Contributions to reserves';
   const years = () => { const s = dash.data('statement'); return s.status === 'ok' ? [...new Set(s.data.map((r) => r.year))].sort() : []; };
   const year = () => window.bp.surYear ?? years().at(-1);
+  // Each transfer's effect on what is left: money in first, then the uses. "Put into reserves" goes last, away from
+  // "Drawn from reserves", because the data doesn't say one pays for the other.
+  const rank = (q) => (q.d > 0 ? 0 : q.r.item === TO ? 2 : 1);
+  const stepsOf = (data, y, m) => data
+    .filter((r) => r.year === y && r.section === 'Internal transfers' && r.level === 'item' && !SKIP.has(r.item) && Math.round(r[m]) !== 0)
+    .map((r) => ({ r, d: r.item === FROM ? r[m] : -r[m] }))
+    .sort((a, b) => rank(a) - rank(b) || a.r.position - b.r.position);
 
   const pickYear = (y) => { window.bp.surYear = y; ['sur-years', 'sur-wf', 'sur-flow', 'sur-by', 'res-time', 'sur-who'].forEach((n) => dash.draw(n)); };
 
@@ -1887,9 +1895,7 @@ dash.draw('rev-mix', (el) => {
     if (s.status !== 'ok') return;
     const m = window.bp.measure, y = year(), fmt = (v) => window.bp.fmt(v, m);
     const sur = s.data.find((r) => r.line_id === 'Operating|Operating surplus|' && r.year === y);
-    const steps = s.data.filter((r) => r.year === y && r.section === 'Internal transfers' && r.level === 'item' && !SKIP.has(r.item) && Math.round(r[m]) !== 0)
-      .sort((a, b) => a.position - b.position)
-      .map((r) => ({ r, d: r.item === FROM ? r[m] : -r[m] }));
+    const steps = stepsOf(s.data, y, m);
     const srcs = [{ label: 'Operating surplus', v: sur[m], r: sur }].concat(steps.filter((q) => q.d > 0).map((q) => ({ label: q.r.label, v: q.d, r: q.r })));
     const uses = steps.filter((q) => q.d < 0).map((q) => ({ label: q.r.label, v: -q.d, r: q.r }));
     const inT = d3.sum(srcs, (q) => q.v), outT = d3.sum(uses, (q) => q.v);
@@ -1961,13 +1967,14 @@ dash.draw('rev-mix', (el) => {
     const m = window.bp.measure, y = year(), fmt = (v) => window.bp.fmt(v, m);
     const signed = (v) => (v > 0 ? '+' : '') + fmt(v);
     const sur = s.data.find((r) => r.line_id === 'Operating|Operating surplus|' && r.year === y);
-    // Each step's effect on what is left: uses take money away, draws from reserves add it back.
-    const steps = s.data.filter((r) => r.year === y && r.section === 'Internal transfers' && r.level === 'item' && !SKIP.has(r.item) && Math.round(r[m]) !== 0)
-      .sort((a, b) => a.position - b.position)
-      .map((r) => ({ r, d: r.item === FROM ? r[m] : -r[m] }));
+    const steps = stepsOf(s.data, y, m);
     let run = sur[m];
     const bars = [{ label: 'Operating surplus', a: 0, b: run, total: true, r: sur }];
-    steps.forEach((st) => { bars.push({ label: st.r.label, a: run, b: run + st.d, d: st.d, r: st.r }); run += st.d; });
+    steps.forEach((st, i) => {
+      // A subtotal between the money in and the uses, when anything was added to the surplus.
+      if (i > 0 && st.d < 0 && steps[i - 1].d > 0) bars.push({ label: 'Available to use', a: 0, b: run, total: true });
+      bars.push({ label: st.r.label, a: run, b: run + st.d, d: st.d, r: st.r }); run += st.d;
+    });
     const left = run;
     bars.push({ label: 'Left over', a: 0, b: left, total: true });
     const lo = Math.min(0, d3.min(bars, (b) => Math.min(b.a, b.b))), hi = d3.max(bars, (b) => Math.max(b.a, b.b));
@@ -1976,7 +1983,7 @@ dash.draw('rev-mix', (el) => {
     const tip = sparkTip();
     bars.forEach((b, i) => {
       const row = document.createElement('div'); row.className = 'bp-grow' + (b.total ? ' bp-wtotal' : '');
-      if (i === bars.length - 1) row.style.borderTop = '1px solid var(--color-border-line)';
+      if (i > 0 && b.total) row.style.borderTop = '1px solid var(--color-border-line)';
       const a = document.createElement('span'); a.textContent = b.label;
       ((b.r && b.r.caveats) || '').split(';').filter(Boolean).forEach((x) => { const n = document.createElement('a'); n.href = '#note-' + x; n.textContent = x; n.className = 'bp-sm-notes'; a.append(' ', n); });
       const bw = document.createElement('span');
@@ -1992,7 +1999,7 @@ dash.draw('rev-mix', (el) => {
       c.textContent = b.total ? fmt(i > 0 && Math.abs(b.b) <= 0.005 * Math.abs(sur[m]) ? 0 : b.b) + (i === 0 ? est : '') : signed(b.d);
       if (b.r) { c.setAttribute('data-source', 'statement'); c.setAttribute('data-field', m); c.setAttribute('data-where', 'line_id=' + window.bp.enc(b.r.line_id) + '&year=' + y); }
       row.append(a, bw, c);
-      const say = b.total ? b.label + ': ' + c.textContent : b.label + ': ' + fmt(Math.abs(b.d)) + (b.d < 0 ? ' taken from' : ' added to') + ' the surplus';
+      const say = b.total ? b.label + ': ' + c.textContent : b.label + ': ' + fmt(Math.abs(b.d)) + (b.d < 0 ? ' paid out' : ' added to the surplus');
       row.setAttribute('aria-label', say);
       row.addEventListener('pointermove', (ev) => {
         tip.replaceChildren(); const t = document.createElement('b'); t.textContent = b.label; tip.append(t, document.createElement('br'),
@@ -2006,7 +2013,7 @@ dash.draw('rev-mix', (el) => {
     });
     const n = document.createElement('p'); n.className = 'bp-muted'; n.style.margin = 'var(--cds-gap-sm) 0 0';
     n.textContent = (m === 'nominal' ? 'As budgeted.' : m === 'real' ? 'After inflation.' : 'Per resident, after inflation.') +
-      ' Bars to the left are money the surplus pays for; bars to the right are money drawn back from reserves.' +
+      ' The order is only for reading: the budget doesn\u2019t say which money pays for which use.' +
       (Math.abs(left) > 0.005 * Math.abs(sur[m]) ? ' The steps don\u2019t add up to the surplus this year; the difference is shown as left over.' : '');
     el.append(n);
   });
