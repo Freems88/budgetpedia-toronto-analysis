@@ -204,6 +204,8 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 .bp-notes .bp-id { font-weight: var(--cds-font-weight-medium); margin-right: var(--cds-gap-xs); }
 .bp-notes .bp-scope { display: block; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
 .bp details { margin-top: var(--cds-gap-xl); border-top: 1px solid var(--color-border-line); padding-top: var(--cds-pad-md); }
+.bp details.bp-aside { max-width: 52rem; margin-top: var(--cds-gap-md); border-bottom: 1px solid var(--color-border-line); padding-bottom: var(--cds-pad-md); scroll-margin-top: 7.5rem; }
+.bp-aside[open] > summary { margin-bottom: var(--cds-gap-sm); }
 .bp details summary { cursor: pointer; font-weight: var(--cds-font-weight-medium); }
 .bp details p, .bp details li { max-width: 48rem; line-height: 1.55; }
 .bp a { color: var(--color-fg); }
@@ -219,7 +221,7 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 
   <div class="bp-toolbar">
     <nav class="bp-nav" aria-label="Sections">
-      <a href="#revenues">Revenues</a><a href="#expenses">Expenses</a><a href="#surplus">Surplus</a><a href="#who">Who runs it</a><a href="#programs">Programs</a><a href="#growth">What changed</a><a href="#parking">Parking tickets</a><a href="#walk">City's budget</a><a href="#notes">Notes</a>
+      <a href="#revenues">Revenues</a><a href="#expenses">Expenses</a><a href="#surplus">Surplus</a><a href="#who">Who runs it</a><a href="#programs">Programs</a><a href="#growth">What changed</a><a href="#walk">City's budget</a><a href="#notes">Notes</a>
     </nav>
     <div class="bp-controls" role="group" aria-label="Show amounts as" id="measure">
       <button type="button" data-measure="nominal" aria-pressed="true">As budgeted</button>
@@ -266,6 +268,12 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
     <h3 class="bp-subhead">What’s in all other revenue</h3>
     <p class="bp-lede bp-finding" data-draw="find-other" data-source="other_revenue"></p>
     <div class="bp-card bp-mix-card" data-draw="rev-other" data-source="other_revenue" id="revenues-other" data-embeddable></div>
+    <details id="parking" class="bp-aside">
+      <summary>Parking tickets</summary>
+      <p class="bp-lede bp-finding" data-draw="find-park" data-source="parking"></p>
+      <p class="bp-muted">The City's budget file has no program for parking tickets, so their costs and revenue are spread over other lines on this page. Budgetpedia brings the City's own figures together. They overlap those lines, so don't add them to or take them off any other figure here. Select a year for its details.</p>
+      <div class="bp-card bp-mix-card bp-park" data-draw="park" data-source="parking" id="parking-years" data-embeddable></div>
+    </details>
   </section>
 
   <section id="expenses">
@@ -325,13 +333,6 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
     <div class="bp-gpick" data-draw="growth-pick" data-source="growth"></div>
     <p class="bp-lede" data-draw="growth-sentence" data-source="growth"></p>
     <div class="bp-card bp-growth-card" data-draw="growth-chart" data-source="growth" id="growth-chart" data-embeddable></div>
-  </section>
-
-  <section id="parking">
-    <h2>Parking tickets</h2>
-    <p class="bp-lede bp-finding" data-draw="find-park" data-source="parking"></p>
-    <p class="bp-muted">The City's budget file has no program for parking tickets, so their costs and revenue are spread over other lines on this page. Budgetpedia brings the City's own figures together. They overlap those lines, so don't add them to or take them off any other figure here. Select a year for its details.</p>
-    <div class="bp-card bp-mix-card bp-park" data-draw="park" data-source="parking" id="parking-years" data-embeddable></div>
   </section>
 
   <section id="walk">
@@ -1167,6 +1168,9 @@ dash.draw('year-links', (el) => {
     el.textContent = 'Parking tickets are budgeted to bring in ' + f(b.v('revenue', 'nominal')) + ' in ' + b.y + (a !== b ? ', compared with ' + f(a.v('revenue', 'nominal')) + ' in ' + a.y : '') +
       '. After ' + f(b.v('costs', 'nominal')) + ' of costs, ' + f(b.v('left', 'nominal')) + ' is left' + (low !== b ? ', up from a low of ' + f(low.v('left', 'nominal')) + ' in ' + low.y : '') + '. Amounts as budgeted.';
   });
+  // A link to #parking opens the closed block.
+  const openLinked = () => { if (location.hash === '#parking') document.getElementById('parking').open = true; };
+  openLinked(); window.addEventListener('hashchange', openLinked);
   const opened = new Set();
   dash.draw('park', (el) => {
     el.replaceChildren(); const ys = byYear();

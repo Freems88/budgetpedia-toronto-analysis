@@ -59,8 +59,8 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
   Both are validated, and an earlier custom teal failed the check.
 - Style: a sticky toolbar holds the section links and the amounts toggle. Figures use the sans font with lining,
   tabular digits (Georgia's old-style digits looked uneven); the serif is kept for the page title only.
-- Section order: the money (revenues, expenses, surplus), who gets it (who runs it, programs, what changed), then the side topics
-  (parking tickets, the walk from the City's totals) and the notes. The header links to the walk. Each section opens with a
+- Section order: the money (revenues, expenses, surplus), who gets it (who runs it, programs, what changed), then the walk
+  from the City's totals and the notes. The header links to the walk. Each section opens with a
   finding, then how to read the chart, then the chart. Keep findings beside the chart they're about, not after a long table.
 - Headline tiles each carry a small trend line. Small-multiple grids pick a column count that leaves no card alone
   in the last row.
@@ -68,7 +68,8 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
   own-scale cards follow as "Each source over time". The breakdown of all other revenue comes last there, because it is the small mixed line.
 - "What's in all other revenue" (`data/other_revenue.json`): the parts of that line, latest year as bars with the first year's
   amount beside them. It can go across years because it uses upstream's own grouping rules, not the City's labels.
-- "Parking tickets" (`bpa/parking.py`, `data/parking.json`) reads upstream's "Parking tags as a whole" table on each yearly page.
+- "Parking tickets" (`bpa/parking.py`, `data/parking.json`) is a closed block under "What's in all other revenue", not in the menu;
+  a link to `#parking` opens it. It reads upstream's "Parking tags as a whole" table on each yearly page.
   They are the City's figures from budget books and briefing notes, not sums of rows, and they overlap other lines. A year
   whose table can't be read is left out and printed.
 - Links to upstream's page and Google Sheet per year (`data/links.json`) come from its README's list.
