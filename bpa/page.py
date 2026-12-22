@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import caveats, config, crosswalk, funds, load, parking, positions, readiness, review
+from . import caveats, config, crosswalk, funds, groups, load, parking, positions, readiness, review
 from .analyses import statement_trends
 
 # How each statement line is shown. Sign: positive = money in the direction the label says.
@@ -431,6 +431,20 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
                 + [{"label": "Basis", "value": "The City's own figures, as upstream's pages bring them together. Not sums of budget rows, so don't add them to or take them off any other line."},
                    {"label": "parking.py", "value": Path(parking.__file__).read_text(encoding="utf-8"), "type": "code", "lang": "python"}],
     }
+    grows = groups.apply(nrows, repo)  # upstream's approved groupings of programs
+    basis = [{"label": "Groupings", "value": "Upstream's mappings/program-organization.csv, filters.csv and program-filters.csv, approved rows only."},
+             {"label": "groups.py", "value": Path(groups.__file__).read_text(encoding="utf-8"), "type": "code", "lang": "python"}]
+    by_funding = {
+        "rows": groups.surplus(grows, st, f, base),
+        "meta": _meta(manifest, "output/{year}.normalized-budget.csv; output/{year}.statement.csv; mappings/program-filters.csv")
+                + [{"label": "Surplus", "value": "Revenues less expenses and less charges between divisions. The charges are about zero city-wide but not for one group. The parts add up to the statement's operating surplus every year (checked at build)."}] + basis,
+    }
+    organization = {
+        "rows": groups.organization(grows, last, f, base),
+        "meta": _meta(manifest, "output/{year}.normalized-budget.csv; mappings/program-organization.csv")
+                + [{"label": "Year", "value": f"{last} only. The City's areas change between years."},
+                   {"label": "Amounts", "value": "expense leaves out charges between divisions (charges), as the program table does."}] + basis,
+    }
     moves = {"rows": crosswalk.moves(repo, nrows),
              "meta": _meta(manifest, "mappings/program-scope-changes.csv; mappings/codes.programs.csv; output/{year}.normalized-budget.csv")
                      + [{"label": "nominal", "value": "The service's expenses in the program it moved to, in the year it moved. Looked up here; upstream lists only the move. partly = the program it left still budgets for the service. Moves under $50,000 are left out."}]}
@@ -465,6 +479,6 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
 
     d = out / "page"
     d.mkdir(parents=True, exist_ok=True)
-    for name, doc in (("statement", statement_doc()), ("programs", programs), ("program_detail", detail), ("walk", walk), ("growth", growth), ("reserves", reserves), ("latest", latest), ("other_revenue", other_revenue), ("parking", tickets), ("links", links), ("moves", moves), ("positions", staff), ("notes", notes_doc)):
+    for name, doc in (("statement", statement_doc()), ("programs", programs), ("program_detail", detail), ("walk", walk), ("growth", growth), ("reserves", reserves), ("latest", latest), ("other_revenue", other_revenue), ("parking", tickets), ("links", links), ("moves", moves), ("positions", staff), ("surplus_by_funding", by_funding), ("organization", organization), ("notes", notes_doc)):
         (d / f"{name}.json").write_text(json.dumps(doc, indent=1, allow_nan=False), encoding="utf-8")
     return d

@@ -55,7 +55,7 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
 - Signs in the page data: revenues and the operating surplus are positive; reserve draws show as a positive
   "Drawn from reserves".
 - The series color is the dataviz reference palette's slot 1: `#257de0` on light and `#338ced` on dark. Slot 2, orange
-  (`#f47230` / `#e76624`), is only for "Programs" in the reserve draws charts.
+  (`#f47230` / `#e76624`), is only for "Programs" in the reserve draws charts and "Everything else" in "Who makes the surplus".
   Both are validated, and an earlier custom teal failed the check.
 - Style: a sticky toolbar holds the section links and the amounts toggle. Figures use the sans font with lining,
   tabular digits (Georgia's old-style digits looked uneven); the serif is kept for the page title only.
@@ -76,6 +76,18 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
   ties in every year 2020 to 2026 (2021 includes the two Parking Authority lines). "As a flow" switches to a sankey:
   sources (surplus, reserve draws, Parking Authority lines) pool in one middle node, then split into the uses. Keep the
   pool: the data doesn't say which source paid for which use. Nodes get room for their labels; flows stay to scale.
+- Bigger groups (`bpa/groups.py`) use upstream's approved groupings only: `mappings/program-organization.csv` (who runs a program)
+  and `filters.csv` / `program-filters.csv` (rate-supported or tax-supported). A program missing from the first is printed and
+  shown as "Not grouped yet". Don't group programs ourselves.
+- "Who makes the surplus" (`data/surplus_by_funding.json`, every year): the rate-supported programs (Water, Solid Waste, Parking
+  Authority) against everything else. It has to count charges between divisions: they cancel city-wide, but Water and Solid Waste pay
+  about $0.1B a year net, so leaving them out moves the split. The parts tie to the statement at build. In 2026 the tax-supported side is about zero
+  (−$19.4M), and K16's interest estimate could tip it either way, so the page says "about even". Don't call that side "paid for by taxes":
+  property and land transfer tax are under half of its revenue.
+- "Who runs it" (`data/organization.json`, latest year only, because the City's areas change): expenses by City area and agency,
+  split into own revenues and what is left to cover. Same basis as the program table (no charges between divisions). Rate-supported
+  programs and city-wide accounts are left out and named in the note. Upstream's areas follow each budget book; the mayor's
+  November 2026 reorganization first shows in the 2027 budget.
 - "Who draws from reserves" (under the surplus waterfall, follows its year picker), from `data/reserves.json`: stacked
   columns by year, then the year's draws. Both split into "City-wide accounts" (rows whose `service` is the City's own
   "Corporate Accounts": Non-Program Revenues, Non-Program Expenditures, Capital & Corporate Financing) and "Programs"
@@ -146,7 +158,7 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
    are gone. H03 (program names) was settled on 2026-12-21 by its program codes (pbrief-010), so nothing is open. Its final review passed and the new spreadsheet revisions are published
    (2026-12-20). On 2026-12-21 upstream renamed "Property tax" to "Property tax and special levies" in every year, with no
    amount changed (cbrief-034). Its next piece is now a dashboard on budgetpedia.ca, ahead of the combined table of all
-   years. It has also approved groupings by organization (`mappings/program-organization.csv`), which its dashboard doesn't use yet.
+   years. Its approved groupings by organization and by funding, which its dashboard doesn't use yet, are on our page (see `bpa/groups.py`).
    The page's "What isn't settled yet" and "Left out for now" blocks hide themselves when empty.
 2. Workflow actions are on Node 24 majors (checkout v7, setup-python v7, upload-pages-artifact v5, deploy-pages v5).
    upload-pages-artifact v4+ skips hidden files; `out/site` has none, so keep it that way.

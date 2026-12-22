@@ -67,6 +67,7 @@ bpa/
   readiness.py     year levels; analyses take --min-status
   measures.py      constant dollars, per resident, YoY, shares (estimated CPI/population are labelled)
   crosswalk.py     match programs across years by upstream's approved codes
+  groups.py        who runs each program, and rates or taxes, from upstream's approved groupings
   caveats.py       attach caveat ids to output lines
   analyses/
     statement_trends.py

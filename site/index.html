@@ -217,7 +217,7 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 
   <div class="bp-toolbar">
     <nav class="bp-nav" aria-label="Sections">
-      <a href="#revenues">Revenues</a><a href="#expenses">Expenses</a><a href="#surplus">Surplus</a><a href="#walk">City's budget</a><a href="#programs">Programs</a><a href="#parking">Parking tickets</a><a href="#growth">Drivers</a><a href="#notes">Notes</a>
+      <a href="#revenues">Revenues</a><a href="#expenses">Expenses</a><a href="#surplus">Surplus</a><a href="#walk">City's budget</a><a href="#who">Who runs it</a><a href="#programs">Programs</a><a href="#parking">Parking tickets</a><a href="#growth">Drivers</a><a href="#notes">Notes</a>
     </nav>
     <div class="bp-controls" role="group" aria-label="Show amounts as" id="measure">
       <button type="button" data-measure="nominal" aria-pressed="true">As budgeted</button>
@@ -283,6 +283,9 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
     </div>
     <div class="bp-card bp-wf-card bp-wf" data-draw="sur-wf" data-source="statement" id="surplus-waterfall" data-embeddable></div>
     <div class="bp-card bp-wf-card" data-draw="sur-flow" data-source="statement" id="surplus-flow" data-embeddable hidden></div>
+    <h3 class="bp-subhead">Who makes the surplus</h3>
+    <p class="bp-lede bp-finding" data-draw="find-sur-by" data-source="surplus_by_funding"></p>
+    <div class="bp-card bp-mix-card" data-draw="sur-by" data-source="surplus_by_funding" id="surplus-makers" data-embeddable></div>
     <h3 class="bp-subhead">Who draws from reserves</h3>
     <div class="bp-card bp-mix-card" data-draw="res-time" data-source="reserves" id="reserve-years" data-embeddable></div>
     <div class="bp-card bp-mix-card" data-draw="sur-who" data-source="reserves" id="reserve-draws" data-embeddable></div>
@@ -296,6 +299,13 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
     <div class="bp-controls bp-seg" role="group" aria-label="Year (arrow keys step through years)" data-draw="walk-years" data-source="walk"></div>
     <div class="bp-walk" data-draw="walk" data-source="walk" id="walk-panels" data-embeddable></div>
     <p class="bp-muted" data-draw="walk-foot" data-source="walk"></p>
+  </section>
+
+  <section id="who">
+    <h2>Who runs it</h2>
+    <p class="bp-lede bp-finding" data-draw="find-who" data-source="organization"></p>
+    <p class="bp-muted">City divisions, by the area of the City they belong to, and agencies such as the TTC and the police. Each bar is a year’s expenses. The gray part is covered by the group’s own revenues: fares, fees and money from other governments. The blue part is what is left for property tax, land transfer tax and the City’s other general revenue and reserves. Select a group to see its programs.</p>
+    <div data-draw="who-runs" data-source="organization" id="who-runs" data-embeddable></div>
   </section>
 
   <section id="programs">
@@ -438,7 +448,7 @@ document.querySelectorAll('#measure button').forEach((btn) => {
     window.bp.measure = btn.getAttribute('data-measure');
     document.querySelectorAll('#measure button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
     ['tile-rev', 'tile-exp', 'tile-sur', 'tile-rev-change', 'tile-exp-change', 'tile-sur-change',
-     'tile-rev-spark', 'tile-exp-spark', 'tile-sur-spark', 'rev-mix', 'rev-other', 'park', 'sur-wf', 'sur-flow', 'res-time', 'sur-who',
+     'tile-rev-spark', 'tile-exp-spark', 'tile-sur-spark', 'rev-mix', 'rev-other', 'park', 'sur-wf', 'sur-flow', 'sur-by', 'who-runs', 'res-time', 'sur-who',
      'grid-revenues', 'grid-expenses', 'grid-transfers', 'programs-table', 'money-to', 'exp-inside', 'growth-sentence', 'growth-chart'].forEach((n) => dash.draw(n));
   });
 });
@@ -1738,6 +1748,93 @@ dash.draw('rev-mix', (el) => {
 </script>
 
 <script>
+// Who runs it: each City area and agency, its expenses, and the part its own revenues don't cover. Latest year.
+(function () {
+  const BW = 200, OTHER = 'Other agencies';
+  const opened = new Set();
+  const amt = (v, m) => (m === 'real_per_resident' && v && Math.abs(v) < 0.5 ? (v < 0 ? '\u2212<$1' : '<$1') : window.bp.fmt(v, m));
+  const sum = (rs, k, m) => d3.sum(rs, (r) => r[k][m]);
+  const net = (rs, m) => sum(rs, 'expense', m) - sum(rs, 'revenue', m);
+  function data() {
+    const d = dash.data('organization'); if (d.status !== 'ok' || !d.data.length) return null;
+    const all = d.data, rate = all.filter((r) => r.funding === 'rate-supported'), city = all.filter((r) => r.org_group === 'Corporate accounts');
+    const rs = all.filter((r) => !rate.includes(r) && !city.includes(r));
+    const units = (g) => d3.groups(rs.filter((r) => r.org_group === g), (r) => (g === 'Agencies' && r.area === OTHER ? OTHER : r.unit)).map(([label, ps]) => ({ label, ps }));
+    return { year: all[0].year, est: all[0].estimated_real, rs, rate, city, groups: [...new Set(rs.map((r) => r.org_group))].map((g) => ({ g, units: units(g) })) };
+  }
+  const LABEL = { 'City operations': 'City divisions', Agencies: 'Agencies' };
+
+  dash.draw('find-who', (el) => {
+    const d = data(); el.textContent = ''; if (!d) return;
+    const m = 'nominal', f = (v) => window.bp.fmt(v, m), all = d.groups.flatMap((g) => g.units);
+    const big = d3.greatest(all, (u) => sum(u.ps, 'expense', m)), most = [...all].sort((a, b) => net(b.ps, m) - net(a.ps, m)).slice(0, 3);
+    const cost = sum(big.ps, 'expense', m), T = net(d.rs, m);
+    el.textContent = 'In ' + d.year + ', ' + big.label + ' is the largest group, at ' + f(cost) + ', and its own revenues cover ' + d3.format('.0%')(sum(big.ps, 'revenue', m) / cost) + ' of that. ' +
+      'The groups that leave the most to cover are ' + most.map((u, i) => (i === 2 ? 'and ' : '') + u.label + ' (' + f(net(u.ps, m)) + ')').join(', ') + ': together, ' +
+      d3.format('.0%')(d3.sum(most, (u) => net(u.ps, m)) / T) + ' of the ' + f(T) + ' total. Amounts as budgeted.';
+  });
+
+  dash.draw('who-runs', (el) => {
+    const d = data(); el.replaceChildren();
+    if (!d) { if (dash.data('organization').status === 'error') el.textContent = 'This chart couldn\u2019t load its data.'; return; }
+    const m = window.bp.measure, est = d.est && m !== 'nominal' ? ' est.' : '';
+    const max = d3.max(d.groups.flatMap((g) => g.units), (u) => sum(u.ps, 'expense', m)), tip = sparkTip();
+    // Label, bar, expenses, what is left. A heading has no bar.
+    const line = (tag, label, ps, head) => {
+      const e = sum(ps, 'expense', m), rev = sum(ps, 'revenue', m), left = e - rev;
+      const r = document.createElement(tag); r.className = 'bp-mix' + (head ? ' bp-wtotal' : '');
+      const a = document.createElement('span'); a.className = 'bp-wlabel'; a.textContent = label;
+      const bw = document.createElement('span');
+      if (!head) {
+        const w = Math.max(1.5, BW * Math.max(0, e) / max), blue = Math.min(w, BW * Math.max(0, left) / max);
+        const svg = d3.select(bw).append('svg').attr('viewBox', '0 0 ' + BW + ' 14').attr('preserveAspectRatio', 'none').attr('width', '100%').attr('height', 14).attr('aria-hidden', 'true');
+        svg.append('rect').attr('x', 0).attr('y', 2).attr('height', 10).attr('width', w).style('fill', 'var(--cds-chart-muted)');
+        svg.append('rect').attr('x', 0).attr('y', 2).attr('height', 10).attr('width', blue).style('fill', dash.colors[0]);
+      }
+      const c = document.createElement('span'); c.className = 'bp-wamt'; c.textContent = amt(e, m) + (head ? est : '');
+      const l = document.createElement('span'); l.className = 'bp-wamt'; l.textContent = amt(left, m);
+      r.append(a, bw, c, l);
+      const share = e > 0 ? d3.format('.0%')(rev / e) : '';
+      if (tag !== 'summary') { r.setAttribute('role', 'group'); r.setAttribute('aria-label', label + ': expenses ' + amt(e, m) + ', left to cover ' + amt(left, m)); }
+      if (!head) {
+        r.addEventListener('pointermove', (ev) => {
+          const b = document.createElement('b'); b.textContent = label;
+          tip.replaceChildren(b, document.createElement('br'), 'Expenses: ' + amt(e, m), document.createElement('br'), 'Own revenues: ' + amt(rev, m) + (share ? ', ' + share + ' of expenses' : ''), document.createElement('br'), 'Left to cover: ' + amt(left, m));
+          tip.hidden = false;
+          tip.style.left = Math.min(ev.clientX + 12, innerWidth - tip.offsetWidth - 8) + 'px';
+          tip.style.top = (ev.clientY - tip.offsetHeight - 10) + 'px';
+        });
+        r.addEventListener('pointerleave', () => { tip.hidden = true; });
+      }
+      return r;
+    };
+    const bySize = (a, b) => (a.label === OTHER) - (b.label === OTHER) || sum(b.ps, 'expense', m) - sum(a.ps, 'expense', m);
+    d.groups.sort((a, b) => sum(b.units.flatMap((u) => u.ps), 'expense', m) - sum(a.units.flatMap((u) => u.ps), 'expense', m)).forEach(({ g, units }) => {
+      const c = document.createElement('div'); c.className = 'bp-card bp-mix-card bp-then'; el.append(c);
+      const h = document.createElement('div'); h.className = 'bp-mix'; h.style.color = 'var(--color-fg-muted)'; h.setAttribute('aria-hidden', 'true');
+      ['', '', 'Expenses', 'Left to cover'].forEach((t, i) => { const q = document.createElement('span'); q.textContent = t; if (i > 1) { q.className = 'bp-wamt'; q.style.whiteSpace = 'normal'; } h.append(q); });
+      c.append(h, line('div', LABEL[g] || g, units.flatMap((u) => u.ps), true));
+      units.sort(bySize).forEach((u) => {
+        if (u.ps.length < 2) { c.append(line('div', u.label, u.ps)); return; }
+        const key = g + '|' + u.label, box = document.createElement('details'); box.className = 'bp-acct'; box.open = opened.has(key);
+        box.addEventListener('toggle', () => { opened[box.open ? 'add' : 'delete'](key); });
+        const body = document.createElement('div'); body.className = 'bp-acct-body';
+        u.ps.map((r) => ({ label: r.program, ps: [r] })).sort(bySize).forEach((p) => body.append(line('div', p.label, p.ps)));
+        box.append(line('summary', u.label, u.ps), body); c.append(box);
+      });
+    });
+    const names = d.rate.map((r) => r.program), moved = d3.greatest(d.groups.flatMap((g) => g.units), (u) => Math.abs(sum(u.ps, 'charges', m)));
+    const n = document.createElement('p'); n.className = 'bp-muted'; const ch = sum(moved.ps, 'charges', m);
+    n.textContent = (m === 'nominal' ? 'As budgeted.' : m === 'real' ? 'After inflation.' : 'Per resident, after inflation.') + ' A negative amount left means a program brings in more than it costs. ' +
+      'Left out: ' + names.slice(0, -1).join(', ') + ' and ' + names.at(-1) + ', which rates and fees pay for (see \u201cWho makes the surplus\u201d), and the city-wide accounts (' + amt(sum(d.city, 'expense', m), m) + ' of expenses, such as debt interest), which no one group runs. ' +
+      'Charges between divisions are also left out, as in the program table. Counting them would change ' + moved.label + ' the most, ' + (ch < 0 ? 'lowering' : 'raising') + ' what it leaves by ' + amt(Math.abs(ch), m) + '. ' +
+      'The groups are Budgetpedia\u2019s, from the City\u2019s own budget tables for ' + d.year + '. The City rearranges its areas often, so they aren\u2019t compared across years.';
+    el.append(n);
+  });
+})();
+</script>
+
+<script>
 // Where the surplus goes: a waterfall from the operating surplus through each transfer to nothing left.
 (function () {
   const SKIP = new Set(['Net reserves', 'Net internal transfers']);
@@ -1745,7 +1842,7 @@ dash.draw('rev-mix', (el) => {
   const years = () => { const s = dash.data('statement'); return s.status === 'ok' ? [...new Set(s.data.map((r) => r.year))].sort() : []; };
   const year = () => window.bp.surYear ?? years().at(-1);
 
-  const pickYear = (y) => { window.bp.surYear = y; ['sur-years', 'sur-wf', 'sur-flow', 'res-time', 'sur-who'].forEach((n) => dash.draw(n)); };
+  const pickYear = (y) => { window.bp.surYear = y; ['sur-years', 'sur-wf', 'sur-flow', 'sur-by', 'res-time', 'sur-who'].forEach((n) => dash.draw(n)); };
 
   dash.draw('sur-years', (el) => {
     el.replaceChildren();
@@ -1964,6 +2061,75 @@ dash.draw('rev-mix', (el) => {
     const n = document.createElement('p'); n.className = 'bp-muted'; n.style.margin = 'var(--cds-gap-sm) 0 0';
     n.textContent = basis(m) + ' City-wide accounts are what the City\u2019s file calls Corporate Accounts: money that belongs to no one service.' +
       (ys.some((q) => q.est) ? ' ' + ys.filter((q) => q.est).map((q) => q.y).join(', ') + ' uses the latest published price index and population.' : '') + ' Select a year to see its draws below.';
+    el.append(n);
+  });
+
+  // Who makes the surplus: the programs that rates pay for (upstream's grouping), and everything else.
+  // The second part can be below zero, so it is drawn under the line and the label gives the net.
+  const RATE = 'rate-supported';
+  const NOT_RATE = 'Everything else (tax-supported)';
+  const list = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a.at(-1) : a[0] || '');
+  function makers(m) {
+    const d = dash.data('surplus_by_funding'); if (d.status !== 'ok' || !d.data.length) return null;
+    const out = [...new Set(d.data.map((r) => r.year))].sort().map((y) => {
+      const rs = d.data.filter((r) => r.year === y), rate = rs.filter((r) => r.funding === RATE).sort((a, b) => b[m] - a[m]);
+      const v = [d3.sum(rate, (r) => r[m]), d3.sum(rs.filter((r) => r.funding !== RATE), (r) => r[m])];
+      return { y, rate, v, t: v[0] + v[1], est: m !== 'nominal' && rs.some((r) => r.estimated_real) };
+    });
+    return out;
+  }
+  dash.draw('find-sur-by', (el) => {
+    const ys = makers('nominal'); el.textContent = ''; if (!ys) return;
+    const f = (v) => window.bp.fmt(v, 'nominal'), a = ys[0], b = ys.at(-1);
+    const side = (q) => (Math.abs(q.v[1]) < 0.05 * Math.abs(q.t) ? 'comes out about even (' + f(q.v[1]) + ')'
+      : q.v[1] > 0 ? 'has a surplus of ' + f(q.v[1]) : 'falls short by ' + f(-q.v[1]));
+    el.textContent = 'In ' + b.y + ', ' + list(b.rate.map((r) => r.program)) + ' bring in ' + f(b.v[0]) + ' more than they cost, and the whole City\u2019s surplus is ' + f(b.t) +
+      '. Everything else, which the City calls tax-supported, ' + side(b) + '. In ' + a.y + ' it ' + side(a).replace('comes', 'came').replace('has a', 'had a').replace('falls', 'fell') + '. Amounts as budgeted.';
+  });
+  dash.draw('sur-by', (el) => {
+    el.replaceChildren();
+    const m = window.bp.measure, fmt = (v) => window.bp.fmt(v, m), ys = makers(m);
+    if (!ys) { if (dash.data('surplus_by_funding').status === 'error') el.textContent = 'This chart couldn\u2019t load its data.'; return; }
+    const names = [list(ys.at(-1).rate.map((r) => r.program)), NOT_RATE];
+    const key = document.createElement('div'); key.className = 'bp-key';
+    names.forEach((n, i) => { const k = document.createElement('span'), c = document.createElement('i'); c.style.background = dash.colors[i]; k.append(c, n); key.append(k); });
+    el.append(key);
+    const W = Math.max(260, el.clientWidth - 2 * (parseFloat(getComputedStyle(el).paddingLeft) || 16)), H = 230, top = 18, bot = 26;
+    const x = d3.scaleBand().domain(ys.map((q) => q.y)).range([0, W]).paddingInner(0.35).paddingOuter(0.1);
+    const up = (q) => d3.sum(q.v, (v) => Math.max(0, v)), down = (q) => d3.sum(q.v, (v) => Math.min(0, v));
+    const yy = d3.scaleLinear().domain([Math.min(0, d3.min(ys, down)), d3.max(ys, up)]).range([H - bot, top]);
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').style('display', 'block')
+      .attr('aria-label', 'Operating surplus by year. ' + ys.map((q) => q.y + ': ' + fmt(q.t) + ', of which ' + names[0] + ' ' + fmt(q.v[0]) + ' and everything else ' + fmt(q.v[1])).join('; ') + '.');
+    const tip = sparkTip(), bw = Math.min(48, x.bandwidth());
+    ys.forEach((q) => {
+      const g = svg.append('g').style('cursor', 'pointer'), cx = x(q.y) + x.bandwidth() / 2, on = q.y === year();
+      g.append('rect').attr('x', x(q.y) - x.step() * 0.17).attr('width', x.step()).attr('y', 0).attr('height', H).style('fill', 'transparent');
+      let pos = 0, neg = 0;
+      q.v.forEach((v, i) => {
+        const a = v < 0 ? neg : pos, b = a + v, gap = i && v > 0 ? 2 : 0;
+        g.append('rect').attr('x', cx - bw / 2).attr('width', bw).attr('y', yy(Math.max(a, b))).attr('height', Math.max(1.5, Math.abs(yy(a) - yy(b)) - gap)).attr('rx', 2).style('fill', dash.colors[i]);
+        if (v < 0) neg = b; else pos = b;
+      });
+      const text = (y, t) => g.append('text').attr('x', cx).attr('y', y).attr('text-anchor', 'middle').text(t)
+        .style('font-weight', on ? 'var(--cds-font-weight-medium)' : null).style('fill', on ? 'var(--color-fg)' : null);
+      text(yy(up(q)) - 6, fmt(q.t)); text(H - 5, q.y);
+      g.on('pointermove', (ev) => {
+        tip.replaceChildren(); const b = document.createElement('b'); b.textContent = q.y + ': ' + fmt(q.t) + (q.est ? ' est.' : ''); tip.append(b);
+        q.rate.forEach((r) => tip.append(document.createElement('br'), r.program + ': ' + fmt(r[m])));
+        tip.append(document.createElement('br'), 'Everything else: ' + fmt(q.v[1]));
+        place(tip, ev);
+      }).on('pointerleave', () => { tip.hidden = true; }).on('click', () => { tip.hidden = true; pickYear(q.y); });
+    });
+    svg.append('line').attr('x1', 0).attr('x2', W).attr('y1', yy(0)).attr('y2', yy(0)).style('stroke', 'var(--cds-chart-axis)');
+    const n = document.createElement('p'); n.className = 'bp-muted'; n.style.margin = 'var(--cds-gap-sm) 0 0';
+    const s = dash.data('statement'), cov = s.status === 'ok' ? s.data.filter((r) => r.group === 'Expected COVID-19 support' && r.nominal) : [];
+    n.append(basis(m) + ' The label is the whole surplus. The programs in blue are paid for by water bills, garbage fees and parking charges; most of what they have left goes to their own capital projects. What each program pays other divisions is counted here.');
+    if (cov.length) n.append(' “Everything else” is paid for by taxes, other governments, fees and more. It includes COVID-19 support the City expected: ' + list(cov.map((r) => fmt(r[m]) + ' in ' + r.year)) + '.');
+    n.append(' It also counts the special levies, and it moves with the estimate of debt interest, so a small amount either side of zero means about even. See ');
+    const sur = s.status === 'ok' ? s.data.find((r) => r.line_id === 'Operating|Operating surplus|' && r.year === ys.at(-1).y) : null;
+    const ids = [...new Set([...cov.flatMap((r) => r.caveats.split(';')), ...(sur ? sur.caveats.split(';') : [])])].filter(Boolean).sort();
+    ids.forEach((i, k) => { const a = document.createElement('a'); a.href = '#note-' + i; a.textContent = i; n.append(k ? ', ' : '', a); });
+    n.append(ids.length ? '.' : 'the notes.');
     el.append(n);
   });
 

@@ -15,6 +15,8 @@ window.dash = (function () {
     links: 'data/links.json',
     moves: 'data/moves.json',
     positions: 'data/positions.json',
+    surplus_by_funding: 'data/surplus_by_funding.json',
+    organization: 'data/organization.json',
     notes: 'data/notes.json',
   };
   const state = {};
