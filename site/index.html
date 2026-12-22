@@ -74,8 +74,10 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 .bp-mix .bp-wamt { text-align: right; white-space: nowrap; }
 .bp-mix .bp-share { text-align: right; color: var(--color-fg-muted); }
 .bp-mix.bp-wtotal:hover { background: none; }
+.bp-then .bp-mix { grid-template-columns: minmax(0, 14rem) minmax(4rem, 1fr) 5.5rem 5.5rem; }
+.bp-park .bp-mix { grid-template-columns: 4rem minmax(4rem, 1fr) 5rem 5rem 5rem; }
 .bp-mix-card { max-width: 52rem; margin-bottom: var(--cds-gap-md); }
-@media (max-width: 30rem) { .bp-mix { grid-template-columns: minmax(0, 1fr) 3rem 4.5rem 2.5rem; } }
+@media (max-width: 30rem) { .bp-mix { grid-template-columns: minmax(0, 1fr) 3rem 4.5rem 2.5rem; } .bp-then .bp-mix { grid-template-columns: minmax(0, 1fr) 2.5rem 4.5rem 4.5rem; } .bp-park .bp-mix { grid-template-columns: 3rem minmax(2rem, 1fr) 3.6rem 3.6rem 3.6rem; } }
 /* Reserve draws: the color key, and city-wide accounts that open to show their funds. */
 .bp-key { display: flex; flex-wrap: wrap; gap: var(--cds-gap-xs) var(--cds-gap-md); font-size: var(--cds-font-size-caption); margin-bottom: var(--cds-gap-sm); }
 .bp-key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: var(--cds-gap-xs); }
@@ -215,7 +217,7 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 
   <div class="bp-toolbar">
     <nav class="bp-nav" aria-label="Sections">
-      <a href="#revenues">Revenues</a><a href="#expenses">Expenses</a><a href="#surplus">Surplus</a><a href="#walk">City's budget</a><a href="#programs">Programs</a><a href="#growth">Drivers</a><a href="#notes">Notes</a>
+      <a href="#revenues">Revenues</a><a href="#expenses">Expenses</a><a href="#surplus">Surplus</a><a href="#walk">City's budget</a><a href="#programs">Programs</a><a href="#parking">Parking tickets</a><a href="#growth">Drivers</a><a href="#notes">Notes</a>
     </nav>
     <div class="bp-controls" role="group" aria-label="Show amounts as" id="measure">
       <button type="button" data-measure="nominal" aria-pressed="true">As budgeted</button>
@@ -250,6 +252,9 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
     <p class="bp-lede bp-finding" data-draw="find-revenue" data-source="statement"></p>
     <p class="bp-muted">Revenue from outside the City, by source. The bars share one scale, so they show how big each source is.</p>
     <div class="bp-card bp-mix-card" data-draw="rev-mix" data-source="statement" id="revenues-mix" data-embeddable></div>
+    <h3 class="bp-subhead">What’s in all other revenue</h3>
+    <p class="bp-lede bp-finding" data-draw="find-other" data-source="other_revenue"></p>
+    <div class="bp-card bp-mix-card" data-draw="rev-other" data-source="other_revenue" id="revenues-other" data-embeddable></div>
     <h3 class="bp-subhead">Which programs it goes to</h3>
     <p class="bp-lede bp-finding" data-draw="find-money" data-source="latest program_detail"></p>
     <p class="bp-muted">Money from other governments and user fees, by the program that budgets it in <span data-draw="last-year">—</span>. Each source has its own scale.</p>
@@ -305,6 +310,13 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
     <p class="bp-lede bp-finding" data-draw="find-ttc" data-source="program_detail" data-where="program=Toronto%20Transit%20Commission%20-%20Conventional"></p>
   </section>
 
+  <section id="parking">
+    <h2>Parking tickets</h2>
+    <p class="bp-lede bp-finding" data-draw="find-park" data-source="parking"></p>
+    <p class="bp-muted">The City's budget file has no program for parking tickets, so their costs and revenue are spread over other lines on this page. Budgetpedia brings the City's own figures together. They overlap those lines, so don't add them to or take them off any other figure here. Select a year for its details.</p>
+    <div class="bp-card bp-mix-card bp-park" data-draw="park" data-source="parking" id="parking-years" data-embeddable></div>
+  </section>
+
   <section id="growth">
     <h2>What drove the change</h2>
     <p class="bp-muted">Pick a line and two years to see which programs account for its change. “Net of program revenues” takes each program’s own revenues (fares, fees, money from other governments) off its expenses, so a cost another government pays for doesn’t look like a pressure on the City. Programs whose name changed between years can’t be followed one by one yet (note H03), so they’re added together as one bar; the bars always add up to the line’s change. “Per resident” shows amounts after inflation.</p>
@@ -325,6 +337,9 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
     <ul class="bp-notes" data-draw="notes-held" data-source="notes"></ul>
     <h3>Known limits</h3>
     <ul class="bp-notes" data-draw="notes-caveats" data-source="notes"></ul>
+    <h3>Budgetpedia's own account of each year</h3>
+    <p class="bp-muted">Every change to the City's figures, with the evidence and the weak points, and a spreadsheet of every row.</p>
+    <ul class="bp-notes" data-draw="year-links" data-source="links"></ul>
   </section>
 
   <details id="about">
@@ -421,7 +436,7 @@ document.querySelectorAll('#measure button').forEach((btn) => {
     window.bp.measure = btn.getAttribute('data-measure');
     document.querySelectorAll('#measure button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
     ['tile-rev', 'tile-exp', 'tile-sur', 'tile-rev-change', 'tile-exp-change', 'tile-sur-change',
-     'tile-rev-spark', 'tile-exp-spark', 'tile-sur-spark', 'rev-mix', 'sur-wf', 'sur-flow', 'res-time', 'sur-who',
+     'tile-rev-spark', 'tile-exp-spark', 'tile-sur-spark', 'rev-mix', 'rev-other', 'park', 'sur-wf', 'sur-flow', 'res-time', 'sur-who',
      'grid-revenues', 'grid-expenses', 'grid-transfers', 'programs-table', 'money-to', 'exp-inside', 'growth-sentence', 'growth-chart'].forEach((n) => dash.draw(n));
   });
 });
@@ -1093,6 +1108,71 @@ dash.draw('prog-intro', (el) => {
     ' of these expenses (' + window.bp.fmt(cut, 'nominal') + ' as budgeted) are in programs whose names aren\u2019t the same in every year, so they aren\u2019t in the \u201cChange since\u201d view.';
 });
 
+// Budgetpedia's page and spreadsheet for each year.
+dash.draw('year-links', (el) => {
+  const d = dash.data('links'); el.replaceChildren(); if (d.status !== 'ok') return;
+  d.data.forEach((r) => {
+    const li = document.createElement('li'), y = document.createElement('span'); y.className = 'bp-id'; y.textContent = r.year;
+    const link = (href, text) => Object.assign(document.createElement('a'), { href, textContent: text });
+    li.append(y, link(r.page, 'explanation'));
+    if (r.sheet) li.append(', ', link(r.sheet, 'spreadsheet (revision ' + r.revision + ')'));
+    el.append(li);
+  });
+});
+
+// Parking tickets: each year's revenue as one bar, split into what the City's costs take and what is left.
+(function () {
+  const byYear = () => {
+    const d = dash.data('parking'); if (d.status !== 'ok' || !d.data.length) return null;
+    return d3.groups(d.data, (r) => r.year).sort((a, b) => a[0] - b[0]).map(([y, rs]) => ({ y, r: rs[0], v: (p, m) => rs.find((x) => x.part === p)?.[m] }));
+  };
+  dash.draw('find-park', (el) => {
+    const ys = byYear(); el.textContent = ''; if (!ys) return;
+    const f = (v) => window.bp.fmt(v, 'nominal'), b = ys.at(-1), a = ys[0];
+    // What is left is compared only between years whose costs cover the same things.
+    const same = ys.filter((q) => q.r.costs_include_support === b.r.costs_include_support), low = d3.least(same, (q) => q.v('left', 'nominal'));
+    el.textContent = 'Parking tickets are budgeted to bring in ' + f(b.v('revenue', 'nominal')) + ' in ' + b.y + (a !== b ? ', compared with ' + f(a.v('revenue', 'nominal')) + ' in ' + a.y : '') +
+      '. After ' + f(b.v('costs', 'nominal')) + ' of costs, ' + f(b.v('left', 'nominal')) + ' is left' + (low !== b ? ', up from a low of ' + f(low.v('left', 'nominal')) + ' in ' + low.y : '') + '. Amounts as budgeted.';
+  });
+  const opened = new Set();
+  dash.draw('park', (el) => {
+    el.replaceChildren(); const ys = byYear();
+    if (!ys) { if (dash.data('parking').status === 'error') el.textContent = 'This chart couldn\u2019t load its data.'; return; }
+    const m = window.bp.measure, BW = 200, fmt = (v) => window.bp.fmt(v, m), max = d3.max(ys, (q) => Math.max(q.v('revenue', m), q.v('costs', m)));
+    const span = (cls, t) => Object.assign(document.createElement('span'), { className: cls, textContent: t });
+    const key = document.createElement('div'); key.className = 'bp-key';
+    [['var(--cds-chart-muted)', 'Costs'], [dash.colors[0], 'Left after costs']].forEach(([c, t]) => {
+      const s = document.createElement('span'), i = document.createElement('i'); i.style.background = c; s.append(i, t); key.append(s);
+    });
+    const head = document.createElement('div'); head.className = 'bp-mix bp-wtotal';
+    head.append(span('', 'Year'), span('', ''), span('bp-wamt', 'Revenue'), span('bp-wamt', 'Costs'), span('bp-wamt', 'Left'));
+    el.append(key, head);
+    ys.forEach((q) => {
+      const rev = q.v('revenue', m), cost = q.v('costs', m), left = q.v('left', m), x = (v) => BW * Math.max(0, v) / max;
+      const box = document.createElement('details'); box.className = 'bp-acct'; box.open = opened.has(q.y);
+      box.addEventListener('toggle', () => { opened[box.open ? 'add' : 'delete'](q.y); });
+      const row = document.createElement('summary'); row.className = 'bp-mix';
+      const bw = document.createElement('span');
+      const svg = d3.select(bw).append('svg').attr('viewBox', '0 0 ' + BW + ' 14').attr('preserveAspectRatio', 'none').attr('width', '100%').attr('height', 14).attr('aria-hidden', 'true');
+      svg.append('rect').attr('x', 0).attr('y', 2).attr('height', 10).attr('width', x(cost)).style('fill', 'var(--cds-chart-muted)');
+      if (left > 0) svg.append('rect').attr('x', x(cost) + 1).attr('y', 2).attr('height', 10).attr('width', Math.max(0, x(left) - 1)).style('fill', dash.colors[0]);
+      row.append(span('bp-wlabel', q.y + (q.r.costs_include_support ? '*' : '')), bw, span('bp-wamt', fmt(rev)), span('bp-wamt', fmt(cost)), span('bp-wamt', fmt(left)));
+      const body = document.createElement('div'); body.className = 'bp-acct-body';
+      const say = (t) => { const p = document.createElement('p'); p.className = 'bp-muted'; p.textContent = t; body.append(p); };
+      if (q.v('police', m) != null) say('The costs are ' + fmt(q.v('police', m)) + ' for the police Parking Enforcement Unit and ' + fmt(q.v('province', m)) + ' for payments to the Province.');
+      if (q.v('support', m) != null) say('Other City programs also process tickets and handle disputes. The City puts that at ' + fmt(q.v('support', m)) + ', which would leave ' + fmt(q.v('after_support', m)) + '.');
+      if (q.r.note) say(q.r.note + (m !== 'nominal' && q.r.note.includes('$') ? ' Amounts in this note are as budgeted.' : ''));
+      box.append(row, body); el.append(box);
+    });
+    const n = document.createElement('p'); n.className = 'bp-muted'; n.style.margin = 'var(--cds-gap-sm) 0 0';
+    n.textContent = (m === 'nominal' ? 'As budgeted.' : m === 'real' ? 'After inflation.' : 'Per resident, after inflation.') +
+      ' Costs leave out ticket work done by other City programs.' + (ys.some((q) => q.r.costs_include_support) ? ' * This year\u2019s costs include that work, so what\u2019s left looks smaller than on the later basis.' : '') +
+      ' Revenue includes small amounts from the police unit itself, some of it drawn from reserves.' +
+      (m !== 'nominal' && ys.some((q) => q.r.estimated_real) ? ' ' + ys.filter((q) => q.r.estimated_real).map((q) => q.y).join(', ') + ' is an estimate: it uses the latest published price index and population.' : '');
+    el.append(n);
+  });
+})();
+
 // Notes.
 (function () {
   const KIND = { 'notes-pending': 'pending', 'notes-held': 'held back', 'notes-caveats': 'caveat' };
@@ -1541,6 +1621,48 @@ dash.draw('rev-mix', (el) => {
       c.append(line('div', g, T, m, T, 'it', null, false, est));
       programs(c, rs, m, T, g.toLowerCase(), d3.max(rs, (r) => r[m]), 8);
     });
+  });
+
+  // The parts of "All other revenue": the latest year as bars, with the first year's amount beside each.
+  const REST = 'Everything else';
+  function otherRevenue() {
+    const d = dash.data('other_revenue'); if (d.status !== 'ok' || !d.data.length) return null;
+    const [y0, y1] = d3.extent(d.data, (r) => r.year);
+    const at = (y, p) => d.data.find((r) => r.year === y && r.part === p);
+    return { y0, y1, at, sum: (y, m) => d3.sum(d.data.filter((r) => r.year === y), (r) => r[m]), now: d.data.filter((r) => r.year === y1) };
+  }
+  dash.draw('find-other', (el) => {
+    const o = otherRevenue(); el.textContent = ''; if (!o) return;
+    const f = (v) => window.bp.fmt(v, 'nominal');
+    const top = d3.greatest(o.now.filter((r) => r.part !== REST && o.at(o.y0, r.part)), (r) => r.nominal - o.at(o.y0, r.part).nominal);
+    el.textContent = 'All other revenue was ' + f(o.sum(o.y0, 'nominal')) + ' in ' + o.y0 + ' and is ' + f(o.sum(o.y1, 'nominal')) + ' in ' + o.y1 + '.' +
+      (top && top.nominal > o.at(o.y0, top.part).nominal ? ' The named part that grew most is ' + top.part.charAt(0).toLowerCase() + top.part.slice(1).replace(/^other city/, 'other City') +
+        ', from ' + f(o.at(o.y0, top.part).nominal) + ' to ' + f(top.nominal) + '.' : '') + ' Amounts as budgeted.';
+  });
+  dash.draw('rev-other', (el) => {
+    el.replaceChildren(); el.classList.add('bp-then');
+    const o = otherRevenue();
+    if (!o) { if (dash.data('other_revenue').status === 'error') el.textContent = 'This chart couldn\u2019t load its data.'; return; }
+    const m = window.bp.measure, est = o.now[0].estimated_real && m !== 'nominal' ? ' est.' : '';
+    const T = o.sum(o.y1, m), max = d3.max(o.now, (r) => Math.abs(r[m]));
+    // The last column holds the first year's amount instead of a share.
+    const then = (row, v, label, now) => {
+      row.lastChild.textContent = v == null ? '\u2014' : amt(v, m);
+      if (label && row.tagName !== 'SUMMARY') row.setAttribute('aria-label', label + ': ' + amt(now, m) + ' in ' + o.y1 + ', ' + row.lastChild.textContent + ' in ' + o.y0);
+      return row;
+    };
+    const head = line('div', 'Year', 0, m, 1, '', null); head.children[2].textContent = o.y1; head.lastChild.textContent = o.y0; head.setAttribute('aria-label', 'Amounts in ' + o.y1 + ', then ' + o.y0);
+    el.append(head, then(line('div', 'All other revenue', T, m, T, 'it', null, false, est), o.sum(o.y0, m), 'All other revenue', T));
+    [...o.now].sort((a, b) => (a.part === REST) - (b.part === REST) || b[m] - a[m]).forEach((r) => {
+      const key = 'other|' + r.part, was = o.at(o.y0, r.part);
+      const row = then(line(r.note ? 'summary' : 'div', r.part, r[m], m, T, 'all other revenue', max, r.part === REST), was ? was[m] : null, r.part, r[m]);
+      if (!r.note) { el.append(row); return; }
+      const box = document.createElement('details'); box.className = 'bp-acct'; box.open = opened.has(key);
+      box.addEventListener('toggle', () => { opened[box.open ? 'add' : 'delete'](key); });
+      const body = document.createElement('div'); body.className = 'bp-acct-body'; say(body, r.note);
+      box.append(row, body); el.append(box);
+    });
+    say(el, (m === 'nominal' ? 'As budgeted.' : m === 'real' ? 'After inflation.' : 'Per resident, after inflation.') + ' Bars show ' + o.y1 + '. Select a part to see what it holds.').style.margin = 'var(--cds-gap-sm) 0 0';
   });
 
   dash.draw('exp-inside', (el) => {

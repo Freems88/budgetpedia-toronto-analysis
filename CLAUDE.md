@@ -42,6 +42,8 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
 | `year-status.csv` | Review status the code can't see. "Published" comes automatically from upstream's `revisions.csv`. | When upstream reviews a year. |
 | `reconciliation-steps.csv` | A plain label for each of upstream's reconciliation step ids (C01, J04 …), so steps with one purpose show as one bar in the walk. Amounts and reasons are upstream's. | When upstream adds a step id: the build prints it and shows it as "Other" until it has a label. |
 | `expense-parts.csv` | Plain labels for the City's own labels inside Direct service costs, Outsourcing and Grants and transfers, for the latest year. The first rule that matches a row wins, and the rest is "Everything else". `note` shows when a part is opened. | When the build prints that a rule matched no rows (the City renamed a label), or "Everything else" gets large. |
+| `other-revenue-parts.csv` | Plain labels for upstream's grouping rules inside "All other revenue", every year. A rule counts only when its rows have the City sub-category beside it. The row with no rule is the note for "Everything else". | When the build prints that a rule matched no rows. |
+| `parking-notes.csv` | What a reader needs to compare the parking ticket years. `costs_include_support` is `yes` where the costs also cover other programs' ticket work (2019), so that year isn't compared on what is left. | When upstream's parking table for a year changes, or a new year is added. |
 | `part-context.csv` | What other public documents (such as the TTC's budget report) say about a part in `expense-parts.csv`, for one year, with links. Say plainly when a document doesn't confirm that a cost is in the City's row. Left out by the build when the year or the program's amount no longer matches. | When the build prints that it left one out, or a new document explains a vague label. |
 | `reserve-funds.csv` | Reserve funds that upstream's page gives in a sentence, not a table. Each has a quote, and is dropped when the quote leaves upstream's page. | When upstream traces a corporate draw in prose. |
 | `program-crosswalk.csv` | Approved program-name matches only (empty so far). Candidates are in `out/program-crosswalk.proposed.csv`. | Only with matches upstream has made. |
@@ -62,6 +64,14 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
   in the last row.
 - "Where the money comes from" leads with the latest year's sources on one shared scale with their shares; the
   own-scale cards follow as "Each source over time".
+- "What's in all other revenue" (`data/other_revenue.json`): the parts of that line, latest year as bars with the first year's
+  amount beside them. It can go across years because it uses upstream's own grouping rules, not the City's labels.
+- "Parking tickets" (`bpa/parking.py`, `data/parking.json`) reads upstream's "Parking tags as a whole" table on each yearly page.
+  They are the City's figures from budget books and briefing notes, not sums of rows, and they overlap other lines. A year
+  whose table can't be read is left out and printed.
+- Links to upstream's page and Google Sheet per year (`data/links.json`) come from its README's list.
+- Labels with a stray "z" or "x" in front are cleaned on load (`_display_labels` in `bpa/load.py`) from upstream's approved
+  `mappings/display-labels.csv`. Don't clean labels ourselves.
 - "Where the surplus goes" leads with a waterfall per year: surplus, minus each use, plus reserve draws, to $0. It
   takes every Internal transfers item except the two net lines, with "Contributions from reserves" added back; that
   ties in every year 2020 to 2026 (2021 includes the two Parking Authority lines). "As a flow" switches to a sankey:

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import config
+from . import caveats, config
 
 
 class SchemaError(RuntimeError):
@@ -64,6 +64,18 @@ def statements(repo: Path, years: list[int] | None = None) -> pd.DataFrame:
     return out
 
 
+def _display_labels(repo: Path, df: pd.DataFrame) -> pd.DataFrame:
+    """Drop the stray "z" or "x" in front of a few of the City's labels, from upstream's approved
+    lookup table. The source files keep the City's labels as published."""
+    t = pd.read_csv(repo / "mappings" / "display-labels.csv", dtype=str, keep_default_na=False, encoding="utf-8")
+    for x in t[t["status"].str.startswith("approved")].itertuples():
+        hit = df["year"].isin(caveats.years(x.years)) & (df[x.column].str.strip() == x.published_label)
+        if not hit.any():
+            print(f"display-labels.csv: no {x.years} rows have {x.column} '{x.published_label}'.")
+        df.loc[hit, x.column] = x.display_label
+    return df
+
+
 def rows(repo: Path, years: list[int] | None = None) -> pd.DataFrame:
     """Every normalized row, with provenance columns intact."""
     years = years or normalized_years(repo)
@@ -74,6 +86,7 @@ def rows(repo: Path, years: list[int] | None = None) -> pd.DataFrame:
     out = pd.concat(frames, ignore_index=True)
     out["year"] = out["year"].astype(int)
     out["program"] = out["program"].str.strip()
+    out = _display_labels(repo, out)
     out["value"] = out["amount"].where(out["adj_type"] != "revenue", out["amount"] * config.REVENUE_SIGN)
     return out
 
@@ -105,6 +118,21 @@ def price_index(repo: Path) -> pd.DataFrame:
 def population(repo: Path) -> pd.DataFrame:
     df = pd.read_csv(repo / "data" / "summaries" / "toronto.population.csv")
     return df[["year", "population"]]
+
+
+def year_links(repo: Path, years: list[int]) -> list[dict]:
+    """Upstream's explanation page and Google Sheet for each year. The sheets are listed in its README."""
+    readme = (repo / "README.md").read_text(encoding="utf-8")
+    sheets = {int(y): (int(rev), url) for y, rev, url in
+              re.findall(r"^- (\d{4}), revision (\d+): \[Google Sheet\]\((https://docs\.google\.com/[^)\s]+)\)", readme, re.M)}
+    out = []
+    for y in sorted(years, reverse=True):
+        if y not in sheets:
+            print(f"links: no Google Sheet for {y} in upstream's README; only its page is linked.")
+        rev, sheet = sheets.get(y, (None, ""))
+        out.append({"year": y, "revision": rev, "sheet": sheet,
+                    "page": f"https://github.com/HenrikBechmann/budgetpedia-toronto/blob/main/docs/{y}-budget-restated.md"})
+    return out
 
 
 def published_revisions(repo: Path) -> pd.DataFrame:

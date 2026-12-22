@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import caveats, config, crosswalk, funds, load, positions, readiness, review
+from . import caveats, config, crosswalk, funds, load, parking, positions, readiness, review
 from .analyses import statement_trends
 
 # How each statement line is shown. Sign: positive = money in the direction the label says.
@@ -266,6 +266,45 @@ def _latest(nrows: pd.DataFrame, year: int, st: pd.DataFrame, base: int, manifes
     }
 
 
+def _other_revenue(nrows: pd.DataFrame, st: pd.DataFrame, base: int, manifest: dict) -> dict:
+    """What "All other revenue" is made of, every year.
+
+    Each of upstream's grouping rules (group_rule_id) has a plain label in registry/other-revenue-parts.csv;
+    what no rule there covers is 'Everything else'. A rule only counts when its rows also have the City
+    sub-category written beside it, so renumbered rules can't put money under the wrong label.
+    The parts add up to the statement line every year (checked here).
+    """
+    line = "All other revenue"
+    r = nrows[(nrows["adj_type"] == "revenue") & (nrows["group"] == line)].copy()
+    rules = pd.read_csv(config.REGISTRY / "other-revenue-parts.csv", dtype=str, keep_default_na=False, encoding="utf-8")
+    r["part"] = REST
+    for x in rules[rules["rule"] != ""].itertuples():
+        hit = (r["group_rule_id"] == x.rule) & (r["sub_category"].str.strip() == x.sub_category)
+        gone = sorted(set(r["year"]) - set(r.loc[hit, "year"]))
+        if gone:
+            print(f"other-revenue-parts.csv: rule {x.rule} ({x.sub_category}) matched no rows in {gone}.")
+        r.loc[hit, "part"] = x.label
+    notes = {x.label: x.note for x in rules.itertuples() if x.note}
+    want = st[(st["item"] == "Revenues") & (st["group"] == line)].set_index("year")
+    cb = want.loc[base, "cpi"]
+    rows = []
+    for y, g in r.groupby("year"):
+        w = want.loc[y]
+        if abs(g["value"].sum() - w["value"]) > config.CENTS_TOLERANCE * 10:
+            raise WalkError(f"other revenue: {y} parts are {g['value'].sum():,.2f}, the statement says {w['value']:,.2f}.")
+        est = w["cpi_basis"].startswith("ESTIMATE") or w["population_basis"].startswith("ESTIMATE")
+        for part, v in g.groupby("part")["value"].sum().items():
+            real = v * cb / w["cpi"]
+            rows.append({"year": int(y), "part": part, "nominal": _num(v), "real": _num(real),
+                         "real_per_resident": _num(real / w["population"], 2), "estimated_real": bool(est),
+                         "note": notes.get(part, "")})
+    return {
+        "rows": rows,
+        "meta": _meta(manifest, "output/{year}.normalized-budget.csv; output/{year}.statement.csv")
+                + [{"label": "Parts", "value": "Plain labels for upstream's grouping rules, from registry/other-revenue-parts.csv. The parts add up to the statement line every year (checked at build)."}],
+    }
+
+
 def build(repo: Path, out: Path, manifest: dict) -> Path:
     years, _ = readiness.eligible_years(repo, "published")
     st = statement_trends.build(repo, years)
@@ -381,6 +420,18 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
     growth = _growth(nrows, set(by_prog.index), years, st, cpi, base, manifest)
     reserves = _reserves(repo, years, nrows, st, base, manifest)
     latest = _latest(nrows, last, st, base, manifest)
+    other_revenue = _other_revenue(nrows, st, base, manifest)
+    f = st.groupby("year").agg(cpi=("cpi", "first"), pop=("population", "first"),
+                               est=("cpi_basis", lambda s: s.str.startswith("ESTIMATE").any()),
+                               pest=("population_basis", lambda s: s.str.startswith("ESTIMATE").any()))
+    f["est"] = f["est"] | f["pest"]
+    tickets = {
+        "rows": parking.build(repo, years, f, base),
+        "meta": _meta(manifest, "docs/{year}-budget-restated.md (Parking tags as a whole)")
+                + [{"label": "Basis", "value": "The City's own figures, as upstream's pages bring them together. Not sums of budget rows, so don't add them to or take them off any other line."},
+                   {"label": "parking.py", "value": Path(parking.__file__).read_text(encoding="utf-8"), "type": "code", "lang": "python"}],
+    }
+    links = {"rows": load.year_links(repo, years), "meta": _meta(manifest, "README.md")}
     staff = {
         "rows": positions.build(repo, nrows, years),
         "meta": _meta(manifest, "data/summaries/{year}.staff-positions.csv")
@@ -408,6 +459,6 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
 
     d = out / "page"
     d.mkdir(parents=True, exist_ok=True)
-    for name, doc in (("statement", statement_doc()), ("programs", programs), ("program_detail", detail), ("walk", walk), ("growth", growth), ("reserves", reserves), ("latest", latest), ("positions", staff), ("notes", notes_doc)):
+    for name, doc in (("statement", statement_doc()), ("programs", programs), ("program_detail", detail), ("walk", walk), ("growth", growth), ("reserves", reserves), ("latest", latest), ("other_revenue", other_revenue), ("parking", tickets), ("links", links), ("positions", staff), ("notes", notes_doc)):
         (d / f"{name}.json").write_text(json.dumps(doc, indent=1, allow_nan=False), encoding="utf-8")
     return d

@@ -1,0 +1,8 @@
+rule,sub_category,label,note
+R01,Taxation,Other City taxes,"The vacant home tax, the hotel tax (less the part passed on to others), the tax on third-party signs, and other small taxes. The vacant home tax is in these figures from 2023 on."
+R03,Taxation,Other City taxes,"The vacant home tax, the hotel tax (less the part passed on to others), the tax on third-party signs, and other small taxes. The vacant home tax is in these figures from 2023 on."
+R04,Contributions And Transfers,Other City taxes,"The vacant home tax, the hotel tax (less the part passed on to others), the tax on third-party signs, and other small taxes. The vacant home tax is in these figures from 2023 on."
+R13,Interest & Investment Income,Investment income,"Interest, investment earnings and dividends. It probably also includes charges on late property tax, which the City labels only “Interest Income” ($59.3M in 2026). That is Budgetpedia's inference."
+R14,Fines & Penalty,Fines and penalties,"Mostly one city-wide row that is probably parking tickets, plus court fines. Some parking ticket money is probably in other lines, so this isn't the total from tickets."
+R15,Pymt In Lieu Of Tax,Payments in lieu of tax,Paid by governments on property that is exempt from property tax.
+,,Everything else,"Miscellaneous revenue, development charges and Planning Act money used in the operating budget, and donations, less the cost of collecting taxes and earning investment income. For much of it, the City's file doesn't name who pays (note K17)."

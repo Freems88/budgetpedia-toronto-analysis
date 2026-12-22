@@ -10,6 +10,9 @@ window.dash = (function () {
     growth: 'data/growth.json',
     reserves: 'data/reserves.json',
     latest: 'data/latest.json',
+    other_revenue: 'data/other_revenue.json',
+    parking: 'data/parking.json',
+    links: 'data/links.json',
     positions: 'data/positions.json',
     notes: 'data/notes.json',
   };
