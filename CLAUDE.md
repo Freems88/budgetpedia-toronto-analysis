@@ -145,6 +145,8 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
 - GitHub Pages caches about 10 minutes, so a fresh deploy can briefly look stale in a browser.
 - Credits in the page footer are required by the licences (Budgetpedia CC BY 4.0, Open Government
   Licence – Toronto, Statistics Canada). Keep them, and keep the statement that neither the City nor Budgetpedia has endorsed it.
+- Our own work is CC0 (public domain, no credit needed). Don't add a notice asking for credit to us. CC0 can't cover
+  the data or anything of Budgetpedia's, so don't describe the whole repo or page as public domain.
 - `artifact/index.html` is an older snapshot of the page for a claude.ai Data artifact. It isn't kept up to
   date, and signed-out readers can't see its numbers, so the GitHub page is the public one.
 

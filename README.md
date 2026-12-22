@@ -95,7 +95,11 @@ registry/          hand-kept tables (judgements, not code)
 
 ## Licences and credit
 
-- **Code** (`bpa/`, `site/assets/`): [MIT](LICENSE).
+**Our own work is public domain** ([CC0 1.0](LICENSE)): the code, the page's design and wording, and our notes in `registry/`.
+Use it for anything. No credit needed.
+
+**The data isn't ours**, and neither are the wording and groupings that come from Budgetpedia. If you reuse those, keep these credits:
+
 - **Restated budgets:** Budgetpedia (Henrik Bechmann), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
   This project rearranges them and adds inflation and population adjustments; it doesn't change them.
 - **The City's data:** Contains information licensed under the [Open Government Licence – Toronto](https://open.toronto.ca/open-data-licence/).
