@@ -59,10 +59,13 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
   Both are validated, and an earlier custom teal failed the check.
 - Style: a sticky toolbar holds the section links and the amounts toggle. Figures use the sans font with lining,
   tabular digits (Georgia's old-style digits looked uneven); the serif is kept for the page title only.
+- Section order: the money (revenues, expenses, surplus), who gets it (who runs it, programs, what changed), then the side topics
+  (parking tickets, the walk from the City's totals) and the notes. The header links to the walk. Each section opens with a
+  finding, then how to read the chart, then the chart. Keep findings beside the chart they're about, not after a long table.
 - Headline tiles each carry a small trend line. Small-multiple grids pick a column count that leaves no card alone
   in the last row.
 - "Where the money comes from" leads with the latest year's sources on one shared scale with their shares; the
-  own-scale cards follow as "Each source over time".
+  own-scale cards follow as "Each source over time". The breakdown of all other revenue comes last there, because it is the small mixed line.
 - "What's in all other revenue" (`data/other_revenue.json`): the parts of that line, latest year as bars with the first year's
   amount beside them. It can go across years because it uses upstream's own grouping rules, not the City's labels.
 - "Parking tickets" (`bpa/parking.py`, `data/parking.json`) reads upstream's "Parking tags as a whole" table on each yearly page.
@@ -79,6 +82,8 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
 - Bigger groups (`bpa/groups.py`) use upstream's approved groupings only: `mappings/program-organization.csv` (who runs a program)
   and `filters.csv` / `program-filters.csv` (rate-supported or tax-supported). A program missing from the first is printed and
   shown as "Not grouped yet". Don't group programs ourselves.
+- The warning about comparing "Put into reserves" across years (`find-uses`) picks its years by note id, K12 and K13. Don't use
+  every note on the line: K19 covers all years and once stretched K12's range to 2023.
 - "Who makes the surplus" (`data/surplus_by_funding.json`, every year): the rate-supported programs (Water, Solid Waste, Parking
   Authority) against everything else. It has to count charges between divisions: they cancel city-wide, but Water and Solid Waste pay
   about $0.1B a year net, so leaving them out moves the split. The parts tie to the statement at build. In 2026 the tax-supported side is about zero
@@ -152,13 +157,15 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
   This will clear itself when Statistics Canada publishes in January.
 - Git identity is set per repo: Freems88 with the GitHub no-reply email. Don't use any other email.
 
-## Open items (as of 2026-12-21)
+## Open items (as of 2026-12-22)
 
 1. Upstream's all-years update (pbrief-009, output rebuilt 2026-12-20) settled H04, H05, H06 and H08, and those rows
    are gone. H03 (program names) was settled on 2026-12-21 by its program codes (pbrief-010), so nothing is open. Its final review passed and the new spreadsheet revisions are published
    (2026-12-20). On 2026-12-21 upstream renamed "Property tax" to "Property tax and special levies" in every year, with no
    amount changed (cbrief-034). Its next piece is now a dashboard on budgetpedia.ca, ahead of the combined table of all
    years. Its approved groupings by organization and by funding, which its dashboard doesn't use yet, are on our page (see `bpa/groups.py`).
+   Under way upstream, not settled, so not on the page: trends by organization in the 2026 structure (cbrief-036, waiting for
+   review) and pay and support per operating position (pbrief-011, queued).
    The page's "What isn't settled yet" and "Left out for now" blocks hide themselves when empty.
 2. Workflow actions are on Node 24 majors (checkout v7, setup-python v7, upload-pages-artifact v5, deploy-pages v5).
    upload-pages-artifact v4+ skips hidden files; `out/site` has none, so keep it that way.

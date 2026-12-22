@@ -62,7 +62,8 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 .bp b, .bp-lede { font-variant-numeric: tabular-nums lining-nums; }
 .bp-lede { font-size: var(--cds-font-size-body); max-width: 44rem; line-height: 1.55; margin: 0 0 var(--cds-gap-sm); }
 .bp-muted { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); max-width: 44rem; line-height: 1.5; margin: 0 0 var(--cds-gap-md); }
-.bp section { margin-top: var(--cds-gap-xl); scroll-margin-top: 4.5rem; }
+.bp section { margin-top: var(--cds-gap-xl); scroll-margin-top: 5.5rem; }
+@media (max-width: 48rem) { .bp section { scroll-margin-top: 7.5rem; } }
 .bp-toolbar { position: sticky; top: 0; z-index: 3; background: var(--color-bg); display: flex; flex-wrap: wrap; align-items: center; gap: var(--cds-gap-xs) var(--cds-gap-md); padding: var(--cds-pad-sm) 0; margin: var(--cds-gap-md) 0; border-bottom: 1px solid var(--color-border-line); }
 .bp-toolbar .bp-controls { margin: 0 0 0 auto; flex: none; }
 .bp-nav { display: flex; gap: var(--cds-gap-xs) var(--cds-gap-md); overflow-x: auto; font-size: var(--cds-font-size-caption); scrollbar-width: none; flex: 1 1 auto; min-width: 0; }
@@ -101,7 +102,6 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 .bp-flow .bp-link { cursor: default; transition: fill-opacity .1s; }
 .bp-flow svg tspan.bp-fl-v { fill: var(--color-fg); font-weight: var(--cds-font-weight-medium); font-variant-numeric: tabular-nums; }
 .bp-finding:empty { display: none; }
-#programs .bp-finding { margin-top: var(--cds-gap-md); }
 .bp-subhead { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); text-transform: uppercase; letter-spacing: .04em; margin: var(--cds-gap-lg) 0 var(--cds-gap-sm); font-weight: 400; }
 .bp-controls { display: flex; flex-wrap: wrap; gap: var(--cds-gap-xs); margin: var(--cds-gap-md) 0; }
 .bp-controls button { font: inherit; font-size: var(--cds-font-size-caption); padding: var(--cds-pad-xs) var(--cds-pad-md); border: 1px solid var(--color-border-line); background: var(--color-panel); color: var(--color-fg); border-radius: 999px; cursor: pointer; }
@@ -198,6 +198,8 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 @media (max-width: 30rem) { .bp-grow { grid-template-columns: minmax(0, 1fr) 3.5rem 4.5rem; } }
 .bp-notes { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--cds-gap-sm); }
 .bp-notes li { border-left: 3px solid var(--color-border-line); padding-left: var(--cds-pad-sm); max-width: 48rem; line-height: 1.5; }
+.bp-notes li { scroll-margin-top: 7.5rem; }
+.bp-notes li:target { border-left-color: var(--series-1); background: var(--color-panel); }
 .bp-notes .bp-pending { border-left-color: var(--color-warn); }
 .bp-notes .bp-id { font-weight: var(--cds-font-weight-medium); margin-right: var(--cds-gap-xs); }
 .bp-notes .bp-scope { display: block; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
@@ -212,12 +214,12 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
     <p class="bp-kicker">An independent analysis built on Budgetpedia Toronto's restated budgets</p>
     <h1>Toronto's operating budget, restated</h1>
     <p class="bp-lede" id="takeaway">In <span data-draw="last-year">—</span>, the City of Toronto budgeted <b data-draw="t-rev" data-source="statement" data-field="nominal">—</b> of revenue from outside the City and <b data-draw="t-exp" data-source="statement" data-field="nominal">—</b> of expenses. That leaves an operating surplus of <b data-draw="t-sur" data-source="statement" data-field="nominal">—</b>, which Council puts into reserves and capital and uses to repay debt.</p>
-    <p class="bp-muted">These are approved budgets, not what was actually spent. The figures are Budgetpedia's restatement of the City's detailed budgets as an ordinary income statement: money moved between City accounts, such as reserve draws, is a transfer rather than revenue. Some of it is estimated, and it has been checked by AI reviewers, not yet by an independent person. Notes such as <a href="#notes">K12</a> point to known limits and to what isn't settled.</p>
+    <p class="bp-muted">These are approved budgets, not what was actually spent. The figures are Budgetpedia's restatement of the City's detailed budgets as an ordinary income statement: money moved between City accounts, such as reserve draws, is a transfer rather than revenue. That is why the City's own totals are different; see <a href="#walk">how the two connect</a>. Some of it is estimated, and it has been checked by AI reviewers, not yet by an independent person. Notes such as <a href="#note-K12">K12</a> point to known limits.</p>
   </header>
 
   <div class="bp-toolbar">
     <nav class="bp-nav" aria-label="Sections">
-      <a href="#revenues">Revenues</a><a href="#expenses">Expenses</a><a href="#surplus">Surplus</a><a href="#walk">City's budget</a><a href="#who">Who runs it</a><a href="#programs">Programs</a><a href="#parking">Parking tickets</a><a href="#growth">Drivers</a><a href="#notes">Notes</a>
+      <a href="#revenues">Revenues</a><a href="#expenses">Expenses</a><a href="#surplus">Surplus</a><a href="#who">Who runs it</a><a href="#programs">Programs</a><a href="#growth">What changed</a><a href="#parking">Parking tickets</a><a href="#walk">City's budget</a><a href="#notes">Notes</a>
     </nav>
     <div class="bp-controls" role="group" aria-label="Show amounts as" id="measure">
       <button type="button" data-measure="nominal" aria-pressed="true">As budgeted</button>
@@ -249,23 +251,26 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 
   <section id="revenues">
     <h2>Where the money comes from</h2>
-    <p class="bp-lede bp-finding" data-draw="find-revenue" data-source="statement"></p>
+    <p class="bp-lede bp-finding" data-draw="find-sources" data-source="statement"></p>
     <p class="bp-muted">Revenue from outside the City, by source. The bars share one scale, so they show how big each source is.</p>
     <div class="bp-card bp-mix-card" data-draw="rev-mix" data-source="statement" id="revenues-mix" data-embeddable></div>
+    <h3 class="bp-subhead">Each source over time</h3>
+    <p class="bp-lede bp-finding" data-draw="find-revenue" data-source="statement"></p>
+    <p class="bp-muted">Each chart has its own scale, starting at zero, so compare shapes across charts and sizes within one.</p>
+    <div class="bp-grid" data-draw="grid-revenues" data-source="statement line_change" id="revenues-grid" data-embeddable></div>
+    <h3 class="bp-subhead">Which programs it goes to</h3>
+    <p class="bp-lede bp-finding" data-draw="find-money" data-source="latest program_detail"></p>
+    <p class="bp-lede bp-finding" data-draw="find-ttc" data-source="program_detail" data-where="program=TTC%20Conventional"></p>
+    <p class="bp-muted">Money from other governments and user fees, by the program that budgets it in <span data-draw="last-year">—</span>. Each source has its own scale.</p>
+    <div data-draw="money-to" data-source="latest" id="revenues-programs" data-embeddable></div>
     <h3 class="bp-subhead">What’s in all other revenue</h3>
     <p class="bp-lede bp-finding" data-draw="find-other" data-source="other_revenue"></p>
     <div class="bp-card bp-mix-card" data-draw="rev-other" data-source="other_revenue" id="revenues-other" data-embeddable></div>
-    <h3 class="bp-subhead">Which programs it goes to</h3>
-    <p class="bp-lede bp-finding" data-draw="find-money" data-source="latest program_detail"></p>
-    <p class="bp-muted">Money from other governments and user fees, by the program that budgets it in <span data-draw="last-year">—</span>. Each source has its own scale.</p>
-    <div data-draw="money-to" data-source="latest" id="revenues-programs" data-embeddable></div>
-    <h3 class="bp-subhead">Each source over time</h3>
-    <p class="bp-muted">Each chart has its own scale, starting at zero, so compare shapes across charts and sizes within one.</p>
-    <div class="bp-grid" data-draw="grid-revenues" data-source="statement line_change" id="revenues-grid" data-embeddable></div>
   </section>
 
   <section id="expenses">
     <h2>What it pays for</h2>
+    <p class="bp-lede bp-finding" data-draw="find-expenses" data-source="statement"></p>
     <p class="bp-muted">Expenses by kind. Charges between City divisions cancel out to about zero and aren't drawn. Offsets are recoveries and discounts that lower expenses.</p>
     <div class="bp-grid" data-draw="grid-expenses" data-source="statement line_change" id="expenses-grid" data-embeddable></div>
     <h3 class="bp-subhead">What’s inside each kind, <span data-draw="last-year">—</span></h3>
@@ -275,8 +280,8 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 
   <section id="surplus">
     <h2>Where the surplus goes</h2>
-    <p class="bp-lede bp-finding" data-draw="find-reserves" data-source="statement reserves"></p>
-    <p class="bp-muted">The operating surplus isn't money left over. Council directs it to reserves and capital projects, and to repaying debt, net of what it draws back from reserves. Start from the surplus and follow each step: nothing is left at the end.</p>
+    <p class="bp-lede">The operating surplus isn't money left over. Council directs it to reserves and capital projects, and to repaying debt, net of what it draws back from reserves.</p>
+    <p class="bp-muted">Start from the surplus and follow each step: nothing is left at the end.</p>
     <div class="bp-sur-pick">
       <div class="bp-controls bp-seg" role="group" aria-label="Year (arrow keys step through years)" data-draw="sur-years" data-source="statement"></div>
       <div class="bp-controls" role="group" aria-label="Show as" data-draw="sur-view" data-source="statement"></div>
@@ -287,44 +292,30 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
     <p class="bp-lede bp-finding" data-draw="find-sur-by" data-source="surplus_by_funding"></p>
     <div class="bp-card bp-mix-card" data-draw="sur-by" data-source="surplus_by_funding" id="surplus-makers" data-embeddable></div>
     <h3 class="bp-subhead">Who draws from reserves</h3>
+    <p class="bp-lede bp-finding" data-draw="find-reserves" data-source="statement reserves"></p>
     <div class="bp-card bp-mix-card" data-draw="res-time" data-source="reserves" id="reserve-years" data-embeddable></div>
     <div class="bp-card bp-mix-card" data-draw="sur-who" data-source="reserves" id="reserve-draws" data-embeddable></div>
     <h3 class="bp-subhead">Each use over time</h3>
+    <p class="bp-lede bp-finding" data-draw="find-uses" data-source="statement"></p>
     <div class="bp-grid" data-draw="grid-transfers" data-source="statement line_change" id="surplus-grid" data-embeddable></div>
-  </section>
-
-  <section id="walk">
-    <h2>From the City's budget to this one</h2>
-    <p class="bp-muted">The City's budget file counts money moved between its own accounts, such as reserve draws and contributions, as revenue and expense, and it counts some amounts on both sides, such as charges between programs. Budgetpedia's restatement takes those out of the two lines in the steps below. Money moved between accounts reappears as the transfers under “Where the surplus goes”. Each bar is one kind of step; select it to read Budgetpedia's reason for each part. Amounts are as budgeted.</p>
-    <div class="bp-controls bp-seg" role="group" aria-label="Year (arrow keys step through years)" data-draw="walk-years" data-source="walk"></div>
-    <div class="bp-walk" data-draw="walk" data-source="walk" id="walk-panels" data-embeddable></div>
-    <p class="bp-muted" data-draw="walk-foot" data-source="walk"></p>
   </section>
 
   <section id="who">
     <h2>Who runs it</h2>
     <p class="bp-lede bp-finding" data-draw="find-who" data-source="organization"></p>
-    <p class="bp-muted">City divisions, by the area of the City they belong to, and agencies such as the TTC and the police. Each bar is a year’s expenses. The gray part is covered by the group’s own revenues: fares, fees and money from other governments. The blue part is what is left for property tax, land transfer tax and the City’s other general revenue and reserves. Select a group to see its programs.</p>
+    <p class="bp-muted">City divisions, by the area of the City they belong to, and agencies such as the TTC and the police. Each bar is a year’s expenses. The grey part is covered by the group’s own revenues: fares, fees and money from other governments. The blue part is what is left for property tax, land transfer tax and the City’s other general revenue and reserves. Select a group to see its programs.</p>
     <div data-draw="who-runs" data-source="organization" id="who-runs" data-embeddable></div>
   </section>
 
   <section id="programs">
     <h2>Expenses by program</h2>
+    <p class="bp-lede bp-finding" data-draw="find-staff" data-source="positions latest"></p>
     <p class="bp-muted">Expenses here leave out charges between divisions. Select a program to see what it spends on, its own revenues, staff positions and services; select a column heading to sort.</p>
     <div class="bp-controls" role="group" aria-label="Programs to show" data-draw="prog-view" data-source="programs"></div>
     <p class="bp-muted" data-draw="prog-intro" data-source="programs latest"></p>
     <div class="bp-table-wrap" id="programs-table-wrap" data-embeddable>
       <table data-draw="programs-table" data-source="programs" data-row-key="program" aria-label="Expenses by program"></table>
     </div>
-    <p class="bp-lede bp-finding" data-draw="find-staff" data-source="positions"></p>
-    <p class="bp-lede bp-finding" data-draw="find-ttc" data-source="program_detail" data-where="program=TTC%20Conventional"></p>
-  </section>
-
-  <section id="parking">
-    <h2>Parking tickets</h2>
-    <p class="bp-lede bp-finding" data-draw="find-park" data-source="parking"></p>
-    <p class="bp-muted">The City's budget file has no program for parking tickets, so their costs and revenue are spread over other lines on this page. Budgetpedia brings the City's own figures together. They overlap those lines, so don't add them to or take them off any other figure here. Select a year for its details.</p>
-    <div class="bp-card bp-mix-card bp-park" data-draw="park" data-source="parking" id="parking-years" data-embeddable></div>
   </section>
 
   <section id="growth">
@@ -334,6 +325,21 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
     <div class="bp-gpick" data-draw="growth-pick" data-source="growth"></div>
     <p class="bp-lede" data-draw="growth-sentence" data-source="growth"></p>
     <div class="bp-card bp-growth-card" data-draw="growth-chart" data-source="growth" id="growth-chart" data-embeddable></div>
+  </section>
+
+  <section id="parking">
+    <h2>Parking tickets</h2>
+    <p class="bp-lede bp-finding" data-draw="find-park" data-source="parking"></p>
+    <p class="bp-muted">The City's budget file has no program for parking tickets, so their costs and revenue are spread over other lines on this page. Budgetpedia brings the City's own figures together. They overlap those lines, so don't add them to or take them off any other figure here. Select a year for its details.</p>
+    <div class="bp-card bp-mix-card bp-park" data-draw="park" data-source="parking" id="parking-years" data-embeddable></div>
+  </section>
+
+  <section id="walk">
+    <h2>From the City's budget to this one</h2>
+    <p class="bp-muted">The City's budget file counts money moved between its own accounts, such as reserve draws and contributions, as revenue and expense, and it counts some amounts on both sides, such as charges between programs. Budgetpedia's restatement takes those out of the two lines in the steps below. Money moved between accounts reappears as the transfers under <a href="#surplus">“Where the surplus goes”</a>. Each bar is one kind of step; select it to read Budgetpedia's reason for each part. Amounts are as budgeted.</p>
+    <div class="bp-controls bp-seg" role="group" aria-label="Year (arrow keys step through years)" data-draw="walk-years" data-source="walk"></div>
+    <div class="bp-walk" data-draw="walk" data-source="walk" id="walk-panels" data-embeddable></div>
+    <p class="bp-muted" data-draw="walk-foot" data-source="walk"></p>
   </section>
 
   <section id="notes">
@@ -1533,7 +1539,7 @@ dash.draw('year-links', (el) => {
         (isNet() ? ' Net is a program\u2019s expenses less its own revenues. Property tax, land transfer tax and other general revenue belong to no program, so they sit in the grey bar with programs that aren\u2019t in every year, which is why it is large and negative.' : ''));
       const mv = dash.data('moves'), here = new Set(shown.map((e) => e.program));
       const moved = mv.status !== 'ok' ? [] : [...new Set(mv.data.filter((x) => x.year > st.y0 && x.year <= st.y1).flatMap((x) => [x.from, x.to]).filter((p) => here.has(p)))];
-      if (moved.length) n.append(' Services moved into or out of ' + moved.join('; ') + ' in these years, so part of the change there is a move, not growth or cuts. Select the program in the table above for details.');
+      if (moved.length) n.append(' Services moved into or out of ' + (moved.length > 1 ? moved.slice(0, -1).join(', ') + ' and ' + moved.at(-1) : moved[0]) + ' in these years, so part of the change there is a move, not growth or cuts. Select the program in the table above for details.');
       if (ids.length) { n.append(' Notes on this line: '); ids.forEach((x, i) => { if (i) n.append(', '); const a = document.createElement('a'); a.href = '#note-' + x; a.textContent = x; n.append(a); }); n.append('.'); }
       el.append(n);
     }
@@ -2212,12 +2218,34 @@ dash.draw('rev-mix', (el) => {
 // line carries one. A finding is left out (empty) when the data it needs isn't there.
 (function () {
   const fmt = window.bp.fmt;
-  const note = (ids) => ids.filter(Boolean).map((id) => '<a href="#notes">' + id + '</a>').join(', ');
+  const note = (ids) => ids.filter(Boolean).map((id) => '<a href="#note-' + id + '">' + id + '</a>').join(', ');
   const ids = (rs) => [...new Set(rs.flatMap((r) => (r.caveats || '').split(';')).filter(Boolean))];
   const est = (r, m) => (r.estimated_real && m !== 'nominal' ? ' est.' : '');
   const line = (st, id) => st.filter((d) => d.line_id === id).sort((a, b) => a.year - b.year);
   const absPct = (a, b) => d3.format(',.1f')(Math.abs(b / a - 1) * 100) + '%';
   const set = (el, html) => { el.innerHTML = html; el.classList.remove('dash-skeleton'); };
+
+  const pct = d3.format('.0%');
+  const groups = (st, item, y) => st.filter((r) => r.item === item && r.group && r.year === y && r.nominal > 0).sort((a, b) => b.nominal - a.nominal);
+
+  dash.draw('find-sources', (el) => {
+    const s = dash.data('statement'); if (s.status !== 'ok') return set(el, '');
+    const l = line(s.data, 'Operating|Revenues|').at(-1); if (!l) return set(el, '');
+    const g = groups(s.data, 'Revenues', l.year), sh = (r) => pct(r.nominal / l.nominal);
+    if (g.length < 3) return set(el, '');
+    set(el, g[0].group + ' bring in ' + sh(g[0]) + ' of ' + l.year + ' revenue. The next largest sources are ' + g[1].group.toLowerCase() + ' (' + sh(g[1]) + ') and ' + g[2].group.toLowerCase() + ' (' + sh(g[2]) + ').');
+  });
+
+  dash.draw('find-expenses', (el) => {
+    const s = dash.data('statement'); if (s.status !== 'ok') return set(el, '');
+    const ex = line(s.data, 'Operating|Expenses|'); if (ex.length < 2) return set(el, '');
+    const f = ex[0], l = ex.at(-1), was = new Map(groups(s.data, 'Expenses', f.year).map((r) => [r.group, r]));
+    const g = groups(s.data, 'Expenses', l.year); if (!g.length) return set(el, '');
+    const fast = d3.greatest(g.filter((r) => was.has(r.group)), (r) => r.nominal / was.get(r.group).nominal);
+    let h = g[0].group + ' are ' + pct(g[0].nominal / l.nominal) + ' of ' + l.year + ' expenses, at ' + fmt(g[0].nominal, 'nominal') + '.';
+    if (fast && fast.nominal > was.get(fast.group).nominal) h += ' ' + fast.group + ' grew the fastest, from ' + fmt(was.get(fast.group).nominal, 'nominal') + ' in ' + f.year + ' to ' + fmt(fast.nominal, 'nominal') + '.';
+    set(el, h + ' Amounts as budgeted.');
+  });
 
   dash.draw('find-revenue', (el) => {
     const s = dash.data('statement'); if (s.status !== 'ok') return set(el, '');
@@ -2243,7 +2271,6 @@ dash.draw('rev-mix', (el) => {
   dash.draw('find-reserves', (el) => {
     const s = dash.data('statement'); if (s.status !== 'ok') return set(el, '');
     const from = line(s.data, 'Internal transfers|Contributions from reserves|');
-    const into = line(s.data, 'Internal transfers|Contributions to reserves|');
     const net = line(s.data, 'Internal transfers|Net reserves|');
     if (from.length < 2) return set(el, '');
     const m = 'nominal', f = from[0], l = from.at(-1);
@@ -2259,23 +2286,27 @@ dash.draw('rev-mix', (el) => {
       const dr = rv.data.filter((r) => r.kind === 'program' && r.direction === 'from');
       const city = (y) => d3.sum(dr.filter((r) => r.year === y && r.corporate), (r) => r[m]);
       const top = d3.greatest(dr.filter((r) => r.year === l.year && !r.corporate), (r) => r[m]);
-      h += ' In ' + l.year + ', ' + fmt(city(l.year), m) + ' of it (' + d3.format('.0%')(city(l.year) / l[m]) + ') is drawn by city-wide accounts that belong to no one service, compared with ' +
-        fmt(city(f.year), m) + ' (' + d3.format('.0%')(city(f.year) / f[m]) + ') in ' + f.year + '.';
+      h += ' City-wide accounts, which belong to no one service, draw ' + fmt(city(l.year), m) + ' of the ' + l.year + ' amount (' + pct(city(l.year) / l[m]) + '), compared with ' +
+        fmt(city(f.year), m) + ' (' + pct(city(f.year) / f[m]) + ') in ' + f.year + '.';
       if (top) {
         // Last year's amount only if the program had the same name then.
         const was = dr.find((r) => r.year === l.year - 1 && r.program === top.program);
         h += ' The program that draws the most is ' + top.program + ': ' + fmt(top[m], m) + (was ? ', compared with ' + fmt(was[m], m) + ' in ' + was.year : '') + '.';
       }
     }
-    // K13: from 2024 capital from current is booked as put into reserves. Any other note on the line is the
-    // Water and Solid Waste one (2019 to 2021).
-    const CFC = 'K13';
-    const has = (r, k) => (r.caveats || '').split(';').includes(k);
-    const ws = into.filter((r) => r.caveats && !has(r, CFC)), cfc = into.filter((r) => has(r, CFC));
-    if (ws.length) h += ' Up to ' + d3.max(ws, (r) => r.year) + ', Toronto Water\u2019s and Solid Waste\u2019s surplus is counted as put into reserves; after that it is counted as paid to capital (' + note(ids(ws)) + ').';
-    if (cfc.length) h += ' From ' + d3.min(cfc, (r) => r.year) + ', most of the money the City sends to capital projects is booked as put into reserves too (' + note([CFC]) + ').';
-    if (ws.length || cfc.length) h += ' So compare \u201cPut into reserves\u201d across those years with care.';
     set(el, h + ' Amounts as budgeted.');
+  });
+
+  // The two breaks in "Put into reserves", by note id: K12 (Water and Solid Waste, up to 2021) and K13 (capital from
+  // current, from 2024). Other notes on the line, such as K19, cover every year and aren't breaks.
+  dash.draw('find-uses', (el) => {
+    const s = dash.data('statement'); if (s.status !== 'ok') return set(el, '');
+    const into = line(s.data, 'Internal transfers|Contributions to reserves|');
+    const has = (k) => into.filter((r) => (r.caveats || '').split(';').includes(k));
+    const ws = has('K12'), cfc = has('K13'), out = [];
+    if (ws.length) out.push('Up to ' + ws.at(-1).year + ', Toronto Water\u2019s and Solid Waste\u2019s surplus is counted as put into reserves; after that it is counted as paid to capital (' + note(['K12']) + ').');
+    if (cfc.length) out.push('From ' + cfc[0].year + ', most of the operating money the City sends to capital projects is booked as put into reserves (' + note(['K13']) + ').');
+    set(el, out.length ? 'Compare \u201cPut into reserves\u201d and \u201cPaid to capital\u201d across years with care, because the City\u2019s labels changed. ' + out.join(' ') : '');
   });
 
   dash.draw('find-staff', (el) => {
@@ -2286,7 +2317,10 @@ dash.draw('rev-mix', (el) => {
     const TRCA = /Conservation Authority/, at = (y) => d.data.filter((r) => r.year === y);
     const sum = (y) => d3.sum(at(y).filter((r) => !TRCA.test(r.name)), (r) => r.positions);
     const a = sum(y0), b = sum(y1), out = d3.sum(at(y0).filter((r) => TRCA.test(r.name)), (r) => r.positions);
-    set(el, 'The ' + y1 + ' budget has ' + n(b) + ' staff positions, compared with ' + n(a) + ' in ' + y0 + ', ' + absPct(a, b) + (b >= a ? ' more' : ' fewer') +
+    const lt = dash.data('latest'), ex = lt.status === 'ok' ? lt.data.filter((r) => r.item === 'Expenses') : [];
+    const top = d3.rollups(ex.filter((r) => !r.corporate), (v) => d3.sum(v, (r) => r.nominal), (r) => r.program).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    const lead = top.length < 3 ? '' : 'The three largest programs, ' + top[0][0] + ', ' + top[1][0] + ' and ' + top[2][0] + ', are ' + pct(d3.sum(top, (r) => r[1]) / d3.sum(ex, (r) => r.nominal)) + ' of ' + ex[0].year + ' expenses. ';
+    set(el, lead + 'The ' + y1 + ' budget has ' + n(b) + ' staff positions, compared with ' + n(a) + ' in ' + y0 + ', ' + absPct(a, b) + (b >= a ? ' more' : ' fewer') +
       '. Positions include staff who work on capital projects.' + (out ? ' ' + y0 + ' leaves out ' + n(out) + ' at the Toronto and Region Conservation Authority, which the City listed that year.' : ''));
   });
 
@@ -2303,7 +2337,7 @@ dash.draw('rev-mix', (el) => {
     if (lo.year !== f.year && lo.year !== l.year) h += ' They fell to ' + fmt(lo.nominal) + ' in ' + lo.year + '.';
     if (prov.length && prov[0].year > f.year) h += ' Provincial support to the TTC appears from ' + prov[0].year + ': ' + fmt(prov[0].nominal) +
       (prov.length > 1 ? ' that year and ' + fmt(prov.at(-1).nominal) + ' in ' + prov.at(-1).year : '') + '.';
-    set(el, h + ' Select the TTC in the table for its other revenues.');
+    set(el, h + ' Select the TTC in the <a href="#programs">program table</a> for its other revenues.');
   });
 })();
 </script>
