@@ -165,7 +165,8 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 .bp-detail .bp-muted { margin: var(--cds-gap-xs) 0 0; }
 .bp-detail svg { display: block; }
 .bp-prog-tip { position: fixed; padding: var(--cds-pad-sm); white-space: normal; }
-.bp-prog-tip p { margin: 0 0 var(--cds-gap-xs); font-weight: var(--cds-font-weight-medium); max-width: 260px; }
+.bp-prog-tip p { margin: 0 0 var(--cds-gap-xs); font-weight: var(--cds-font-weight-medium); max-width: 288px; }
+.bp-prog-tip .bp-tip-sub { margin: 0 0 var(--cds-gap-xs); max-width: 288px; }
 .bp-prog-tip svg { display: block; }
 .bp-prog-tip svg text { font-size: 10px; }
 .bp-walk { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: var(--cds-gap-md); }
@@ -718,21 +719,14 @@ dash.draw('programs-table', (el) => {
     const tr = tb.insertRow(); tr.className = 'bp-prog-row' + (open ? ' bp-open' : '');
     const label = r.program + ', ' + (m === 'nominal' ? 'as budgeted' : 'after inflation') + ': ' +
       ys.map((y) => y + ' ' + window.bp.fmt(r[m + '_' + y], 'nominal')).join('; ');
-    // An open row already shows its years below, so it gets no hover tooltip.
-    // The trend cell has its own one-year readout, so the row's card stays away while over it.
-    const show = (ev) => {
-      if (ev.target.closest?.('.bp-trend')) { tip.hidden = true; return; }
-      if (!window.bp.progOpen.has(r.program)) showProgTip(tip, r, ys, m, ev, tr);
-    };
-    tr.addEventListener('pointerenter', show);
-    tr.addEventListener('pointermove', show);
-    tr.addEventListener('pointerleave', () => { tip.hidden = true; });
     const td0 = tr.insertCell();
     const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'bp-disc';
     btn.textContent = r.program; btn.setAttribute('aria-expanded', String(open));
     btn.setAttribute('aria-describedby', 'prog-desc-' + i);
     const desc = document.createElement('span'); desc.id = 'prog-desc-' + i; desc.hidden = true; desc.textContent = label;
-    btn.addEventListener('focus', (ev) => { if (btn.matches(':focus-visible')) show(ev); });  // keyboard only, not after a click btn.addEventListener('blur', () => { tip.hidden = true; });
+    // An open row already shows its years below, so it gets no tooltip. The trend cell has its own one-year readout.
+    yearsTip(tr, { title: r.program, m, series: programYears(r.program, m) }, { focus: btn, opens: true,
+      skip: (ev) => window.bp.progOpen.has(r.program) || ev.target.closest?.('.bp-trend') });
     const toggle = () => {
       if (window.bp.progOpen.has(r.program)) window.bp.progOpen.delete(r.program); else window.bp.progOpen.add(r.program);
       tip.hidden = true;
@@ -954,64 +948,89 @@ function sparkTip() {
   return t;
 }
 
-// Hover tooltip for a program row: its expenses in every year, as bars.
+// Every year of one row, as small bars in a tooltip, for charts that show only one or two years up front.
+// Use it only where the line means the same thing every year.
 function progTip() {
   let t = document.getElementById('bp-prog-tip');
   if (!t) {
-    t = document.createElement('div'); t.id = 'bp-prog-tip'; t.className = 'bp-tip bp-prog-tip';
-    t.setAttribute('aria-hidden', 'true');  // the row's aria-label carries the same numbers
+    t = document.createElement('div'); t.id = 'bp-prog-tip'; t.className = 'bp-tip bp-prog-tip'; t.hidden = true;
+    t.setAttribute('aria-hidden', 'true');  // each row's label or description carries the same numbers
     document.querySelector('.bp').append(t);
+    // A tooltip opened by touch has no pointer to leave the row, so a tap elsewhere or a scroll closes it.
+    document.addEventListener('pointerdown', () => { t.hidden = true; });
+    document.addEventListener('scroll', () => { if (t.bpTouch) t.hidden = true; }, { passive: true, capture: true });
   }
   return t;
 }
 
-function showProgTip(tip, r, ys, m, ev, tr) {
-  ys = [...ys].sort((a, b) => a - b);
-  if (tip.dataset.key !== r.program + '|' + m) {
-    tip.dataset.key = r.program + '|' + m;
-    tip.replaceChildren();
-    const s = dash.data('statement');
-    const est = new Set(m === 'nominal' || s.status !== 'ok' ? [] : s.data.filter((d) => d.estimated_real).map((d) => d.year));
-    const title = document.createElement('p');
-    title.textContent = r.program + (m === 'nominal' ? ', as budgeted' : ', after inflation');
-    tip.append(title);
-    const W = 260, H = 120, mt = 14, mb = 16;
-    const x = d3.scaleBand().domain(ys).range([0, W]).padding(0.2);
-    const vals = ys.map((y) => r[m + '_' + y]);
-    const y = d3.scaleLinear().domain([Math.min(0, d3.min(vals)), Math.max(0, d3.max(vals))]).range([H - mb, mt]);
-    const svg = d3.select(tip).append('svg').attr('width', W).attr('height', H);
-    const short = (v) => { const a = Math.abs(v), s = v < 0 ? '−' : '';
-      return a >= 1e9 ? s + d3.format('.2f')(a / 1e9) + 'B' : a >= 1e6 ? s + d3.format(a >= 1e8 ? '.0f' : '.1f')(a / 1e6) + 'M' : s + d3.format('.2s')(a); };
-    ys.forEach((yr, i) => {
-      const v = vals[i];
-      if (v == null) return;
-      const e = est.has(yr);
-      svg.append('rect').attr('x', x(yr)).attr('width', x.bandwidth())
-        .attr('y', Math.min(y(v), y(0))).attr('height', Math.max(1, Math.abs(y(v) - y(0))))
-        .attr('rx', 2)
-        .style('fill', e ? 'none' : dash.colors[0]).style('stroke', dash.colors[0]).style('stroke-width', e ? 1.5 : 0);
-      svg.append('text').attr('x', x(yr) + x.bandwidth() / 2).attr('y', Math.min(y(v), y(0)) - 3)
-        .attr('text-anchor', 'middle').text(short(v) + (e ? '*' : ''));
-      svg.append('text').attr('x', x(yr) + x.bandwidth() / 2).attr('y', H - 3)
-        .attr('text-anchor', 'middle').text(yr);
-    });
-    svg.append('line').attr('x1', 0).attr('x2', W).attr('y1', y(0)).attr('y2', y(0)).style('stroke', 'var(--cds-chart-axis)');
-    if (est.size && ys.some((yr) => est.has(yr))) {
-      const n = document.createElement('div'); n.className = 'bp-muted'; n.style.margin = '4px 0 0';
-      n.textContent = '* Estimate: uses the latest year\u2019s price index.';
-      tip.append(n);
-    }
+// The years whose after-inflation amounts are estimates.
+function estimatedYears(m) {
+  const s = dash.data('statement');
+  return new Set(m === 'nominal' || s.status !== 'ok' ? [] : s.data.filter((d) => d.estimated_real).map((d) => d.year));
+}
+// The same numbers as a sentence, for screen readers.
+const yearsText = (series, m) => series.map((q) => q.y + ' ' + (q.v == null ? 'none' : window.bp.fmt(q.v, m))).join('; ');
+
+// spec: title, sub (optional second line), m (measure), series [{ y, v }] where v is null if the line isn't in
+// that year, color (optional), marks (optional: years to stress; the others are paler).
+function drawYears(tip, { title, sub, m, series, color = dash.colors[0], marks }) {
+  tip.replaceChildren();
+  const est = estimatedYears(m);
+  const p = document.createElement('p'); p.textContent = title + ', ' + window.bp.measureLabel[m]; tip.append(p);
+  if (sub) { const d = document.createElement('div'); d.className = 'bp-tip-sub'; d.textContent = sub; tip.append(d); }
+  const W = 288, H = 120, mt = 14, mb = 16;
+  const x = d3.scaleBand().domain(series.map((q) => q.y)).range([0, W]).padding(0.2);
+  const y = d3.scaleLinear().domain([Math.min(0, d3.min(series, (q) => q.v) ?? 0), Math.max(0, d3.max(series, (q) => q.v) ?? 0)]).range([H - mb, mt]);
+  const svg = d3.select(tip).append('svg').attr('width', W).attr('height', H);
+  const short = (v) => { const a = Math.abs(v), s = v < 0 ? '−' : '';
+    if (m === 'real_per_resident') return a && a < 0.5 ? s + '<$1' : window.bp.fmt(v, m);
+    return a >= 1e9 ? s + d3.format(v < 0 ? '.1f' : '.2f')(a / 1e9) + 'B' : a >= 1e6 ? s + d3.format(a >= (v < 0 ? 1e7 : 1e8) ? '.0f' : '.1f')(a / 1e6) + 'M' : s + d3.format('.2s')(a); };
+  series.forEach(({ y: yr, v }) => {
+    const e = est.has(yr), mid = x(yr) + x.bandwidth() / 2;
+    svg.append('text').attr('x', mid).attr('y', H - 3).attr('text-anchor', 'middle').text(yr);
+    if (v == null) { svg.append('text').attr('x', mid).attr('y', y(0) - 3).attr('text-anchor', 'middle').text('—'); return; }
+    svg.append('rect').attr('x', x(yr)).attr('width', x.bandwidth())
+      .attr('y', Math.min(y(v), y(0))).attr('height', Math.max(1, Math.abs(y(v) - y(0))))
+      .attr('rx', 2).style('opacity', marks && !marks.includes(yr) ? 0.45 : 1)
+      .style('fill', e ? 'none' : color).style('stroke', color).style('stroke-width', e ? 1.5 : 0);
+    svg.append('text').attr('x', mid).attr('y', Math.min(y(v), y(0)) - 3).attr('text-anchor', 'middle').text(short(v) + (e ? '*' : ''));
+  });
+  svg.append('line').attr('x1', 0).attr('x2', W).attr('y1', y(0)).attr('y2', y(0)).style('stroke', 'var(--cds-chart-axis)');
+  if (series.some((q) => est.has(q.y))) {
+    const n = document.createElement('div'); n.className = 'bp-muted'; n.style.margin = '4px 0 0';
+    n.textContent = '* Estimate: uses the latest year’s price index.';
+    tip.append(n);
   }
-  tip.hidden = false;
-  // Beside the pointer, or under the row when focused from the keyboard; kept inside the window.
-  const rb = tr.getBoundingClientRect();
-  let left, top;
-  if (ev && ev.clientX != null && ev.type !== 'focus') { left = ev.clientX + 16; top = ev.clientY + 16; }
-  else { left = rb.left + 24; top = rb.bottom + 4; }
-  const w = tip.offsetWidth, h = tip.offsetHeight;
-  if (left + w > innerWidth - 8) left = (ev && ev.clientX != null && ev.type !== 'focus' ? ev.clientX - 16 : innerWidth - 8) - w;
-  if (top + h > innerHeight - 8) top = rb.top - h - 4;
-  tip.style.left = Math.max(8, left) + 'px'; tip.style.top = Math.max(8, top) + 'px';
+}
+
+// Show the tooltip for a row: beside the pointer, or under `focus` when reached from the keyboard.
+// `opens`: selecting the row opens it, so a tap does that and shows no tooltip. `skip(ev)`: leave it hidden here.
+function yearsTip(row, spec, { focus, opens, skip } = {}) {
+  const tip = progTip(), hide = () => { tip.hidden = true; };
+  const show = (ev) => {
+    if (skip?.(ev)) { hide(); return; }
+    if (tip.bpRow !== row) { tip.bpRow = row; drawYears(tip, spec); }
+    tip.hidden = false; tip.bpTouch = ev.pointerType === 'touch';
+    const rb = row.getBoundingClientRect(), byKey = ev.type === 'focus', w = tip.offsetWidth, h = tip.offsetHeight;
+    let left = byKey ? rb.left + 24 : ev.clientX + 16, top = byKey ? rb.bottom + 4 : ev.clientY + 16;
+    if (left + w > innerWidth - 8) left = (byKey ? innerWidth - 8 : ev.clientX - 16) - w;
+    if (top + h > innerHeight - 8) top = rb.top - h - 4;
+    tip.style.left = Math.max(8, left) + 'px'; tip.style.top = Math.max(8, top) + 'px';
+  };
+  ['pointerenter', 'pointermove'].forEach((t) => row.addEventListener(t, (ev) => { if (ev.pointerType !== 'touch') show(ev); }));
+  row.addEventListener('pointerleave', (ev) => { if (ev.pointerType !== 'touch') hide(); });
+  if (!opens) row.addEventListener('click', (ev) => { if (ev.pointerType === 'touch' && !ev.target.closest('a')) show(ev); });
+  if (focus) {
+    focus.addEventListener('focus', (ev) => { if (focus.matches(':focus-visible')) show(ev); });  // keyboard only, not after a click
+    focus.addEventListener('blur', hide);
+  }
+}
+
+// A program's expenses in every year, from the matched table. Null when it isn't in every year.
+function programYears(program, m) {
+  const p = dash.data('programs'), r = p.status === 'ok' && p.data.find((d) => d.program === program);
+  if (!r) return null;
+  return Object.keys(r).filter((k) => k.startsWith(m + '_2')).map((k) => +k.slice(m.length + 1)).sort((a, b) => a - b).map((y) => ({ y, v: r[m + '_' + y] }));
 }
 
 // Staff positions for a program, by year. Where the City gives one figure for several programs (the TTC's
@@ -1073,7 +1092,8 @@ function allPrograms(el) {
   const every = p.status !== 'ok' || !p.data.length ? [] : Object.keys(p.data[0]).filter((k) => k.startsWith('nominal_')).map((k) => +k.slice(8)).sort((a, b) => a - b);
   const matched = new Set(p.status === 'ok' ? p.data.map((r) => r.program) : []);
   const tb = el.createTBody();
-  rows.forEach((r) => {
+  progTip().hidden = true;
+  rows.forEach((r, i) => {
     const open = window.bp.progOpen.has(r.program);
     const tr = tb.insertRow(); tr.className = 'bp-prog-row' + (open ? ' bp-open' : '');
     const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'bp-disc'; btn.textContent = r.program;
@@ -1086,6 +1106,12 @@ function allPrograms(el) {
     btn.addEventListener('click', (ev) => { ev.stopPropagation(); toggle(); });
     tr.addEventListener('click', toggle);
     const td0 = tr.insertCell(); td0.append(btn);
+    const series = programYears(r.program, m);
+    if (series) {
+      const desc = document.createElement('span'); desc.id = 'all-desc-' + i; desc.hidden = true;
+      desc.textContent = 'Expenses, ' + window.bp.measureLabel[m] + ': ' + yearsText(series, m); btn.setAttribute('aria-describedby', desc.id); td0.append(desc);
+      yearsTip(tr, { title: r.program + ', expenses', m, series }, { focus: btn, opens: true, skip: () => window.bp.progOpen.has(r.program) });
+    }
     if (r.corporate) { const t = document.createElement('span'); t.className = 'bp-sm-notes'; t.textContent = ' city-wide account'; td0.append(t); }
     [...new Set((pd.status === 'ok' ? pd.data : []).filter((x) => x.program === r.program).flatMap((x) => (x.caveats || '').split(';').filter(Boolean)))].forEach((x) => {
       const n = document.createElement('a'); n.href = '#note-' + x; n.textContent = x; n.className = 'bp-sm-notes';
@@ -1150,7 +1176,7 @@ dash.draw('prog-intro', (el) => {
   const names = new Set(p.data.map((r) => r.program)), ex = d.data.filter((r) => r.item === 'Expenses');
   const cut = d3.sum(ex.filter((r) => !names.has(r.program)), (r) => r.nominal);
   el.textContent = 'Every program in the ' + d.data[0].year + ' budget. ' + d3.format('.0%')(cut / d3.sum(ex, (r) => r.nominal)) +
-    ' of these expenses (' + window.bp.fmt(cut, 'nominal') + ' as budgeted) are in programs that aren\u2019t in every year\u2019s budget, so they aren\u2019t in the \u201cChange since\u201d view.';
+    ' of these expenses (' + window.bp.fmt(cut, 'nominal') + ' as budgeted) are in programs that aren\u2019t in every year\u2019s budget, so they aren\u2019t in the \u201cChange since\u201d view. Point at any other program to see its expenses in every year.';
 });
 
 // Budgetpedia's page and spreadsheet for each year.
@@ -1499,14 +1525,13 @@ dash.draw('year-links', (el) => {
     const matched = all.filter((e) => e.matched && Math.round(e.d) !== 0).sort((a, b) => Math.abs(b.d) - Math.abs(a.d));
     const shown = matched.slice(0, TOP), rest = matched.slice(TOP);
     const items = shown.map((e) => ({ ...e, label: e.program }));
-    if (rest.length) items.push({ label: rest.length + ' other programs', a: d3.sum(rest, (e) => e.a), b: d3.sum(rest, (e) => e.b), d: d3.sum(rest, (e) => e.d), soft: true });
+    if (rest.length) items.push({ label: rest.length + ' other programs', a: d3.sum(rest, (e) => e.a), b: d3.sum(rest, (e) => e.b), d: d3.sum(rest, (e) => e.d), programs: rest.map((e) => e.program), soft: true });
     const un = all.find((e) => !e.matched);
     if (un && Math.round(un.d) !== 0) items.push({ ...un, label: isNet() ? 'General revenue and programs not in every year' : 'Programs not in every year', soft: true });
     const big = d3.max(items, (e) => Math.abs(e.d)) || 1;
     const neg = items.some((e) => e.d < 0), pos = items.some((e) => e.d > 0);
     const BW = 200;
     const x = d3.scaleLinear().domain([neg ? -big : 0, pos ? big : 0]).range([0, BW]);
-    const tip = sparkTip();
     const head = document.createElement('div'); head.className = 'bp-grow bp-wtotal';
     head.append(Object.assign(document.createElement('span'), { textContent: lineLabel(g.data) + ', ' + st.y0 + ' to ' + st.y1 }), document.createElement('span'),
       Object.assign(document.createElement('span'), { className: 'bp-wamt', textContent: 'Change' }));
@@ -1525,16 +1550,13 @@ dash.draw('year-links', (el) => {
       const c = document.createElement('span'); c.className = 'bp-wamt'; c.textContent = signed(e.d);
       c.setAttribute('data-source', 'growth');
       row.append(a, bw, c);
-      row.setAttribute('aria-label', e.label + ': ' + fmt(e.a) + ' in ' + st.y0 + ', ' + fmt(e.b) + ' in ' + st.y1 + ', change ' + signed(e.d));
-      row.addEventListener('pointermove', (ev) => {
-        tip.replaceChildren();
-        const b = document.createElement('b'); b.textContent = e.label; tip.append(b, document.createElement('br'),
-          st.y0 + ': ' + fmt(e.a) + ' \u2192 ' + st.y1 + ': ' + fmt(e.b));
-        tip.hidden = false;
-        tip.style.left = Math.min(ev.clientX + 12, innerWidth - tip.offsetWidth - 8) + 'px';
-        tip.style.top = (ev.clientY - tip.offsetHeight - 10) + 'px';
-      });
-      row.addEventListener('pointerleave', () => { tip.hidden = true; });
+      const names = new Set(e.programs || [e.program]);
+      const series = d3.rollups(g.data.filter((r) => pick(r, st.line) && names.has(r.program)), (v) => d3.sum(v, (r) => val(r, measure())), (r) => r.year);
+      const by = new Map(series), years = [...new Set(g.data.map((r) => r.year))].sort().map((y) => ({ y, v: by.get(y) ?? null }));
+      row.setAttribute('role', 'group');
+      row.setAttribute('aria-label', e.label + ', change ' + signed(e.d) + '. Every year: ' + yearsText(years, measure()));
+      yearsTip(row, { title: e.label, sub: st.y0 + ': ' + fmt(e.a) + ' → ' + st.y1 + ': ' + fmt(e.b), m: measure(), series: years,
+        marks: [st.y0, st.y1], color: e.soft ? 'var(--cds-chart-muted)' : undefined });
       el.append(row);
     });
     const tot = document.createElement('div'); tot.className = 'bp-grow bp-wtotal';
@@ -1550,7 +1572,7 @@ dash.draw('year-links', (el) => {
         .flatMap((r) => (r.caveats || '').split(';').filter(Boolean)))];
       const n = document.createElement('p'); n.className = 'bp-muted'; n.style.margin = 'var(--cds-gap-sm) 0 0';
       n.append((measure() === 'real' ? 'After inflation, in constant dollars. ' : 'As budgeted. ') +
-        'Grey bars are groups of programs. Charges between divisions are left out.' +
+        'Point at a bar to see every year. Grey bars are groups of programs. Charges between divisions are left out.' +
         (isNet() ? ' Net is a program\u2019s expenses less its own revenues. Property tax, land transfer tax and other general revenue belong to no program, so they sit in the grey bar with programs that aren\u2019t in every year, which is why it is large and negative.' : ''));
       const mv = dash.data('moves'), here = new Set(shown.map((e) => e.program));
       const moved = mv.status !== 'ok' ? [] : [...new Set(mv.data.filter((x) => x.year > st.y0 && x.year <= st.y1).flatMap((x) => [x.from, x.to]).filter((p) => here.has(p)))];
@@ -1574,7 +1596,8 @@ dash.draw('rev-mix', (el) => {
     .sort((a, b) => b[m] - a[m]);
   const big = d3.max(rs, (r) => r[m]) || 1, BW = 200;
   const est = tot.estimated_real && m !== 'nominal' ? ' est.' : '';
-  const tip = sparkTip();
+  const all = [...new Set(s.data.map((r) => r.year))].sort();
+  const lineYears = (id) => all.map((yr) => ({ y: yr, v: s.data.find((r) => r.line_id === id && r.year === yr)?.[m] ?? null }));
   const head = document.createElement('div'); head.className = 'bp-mix bp-wtotal';
   head.append(Object.assign(document.createElement('span'), { textContent: 'Revenues, ' + y }), document.createElement('span'),
     Object.assign(document.createElement('span'), { className: 'bp-wamt', textContent: window.bp.fmt(tot[m], m) + est }),
@@ -1594,20 +1617,14 @@ dash.draw('rev-mix', (el) => {
     v.setAttribute('data-where', 'line_id=' + window.bp.enc(r.line_id) + '&year=' + y);
     const sh = document.createElement('span'); sh.className = 'bp-share'; sh.textContent = d3.format('.0%')(r[m] / tot[m]);
     row.append(a, bw, v, sh);
-    row.setAttribute('aria-label', r.label + ': ' + window.bp.fmt(r[m], m) + ', ' + d3.format('.1%')(r[m] / tot[m]) + ' of revenues');
-    row.addEventListener('pointermove', (ev) => {
-      tip.replaceChildren();
-      const b = document.createElement('b'); b.textContent = r.label;
-      tip.append(b, document.createElement('br'), window.bp.fmt(r[m], m) + ', ' + d3.format('.1%')(r[m] / tot[m]) + ' of revenues');
-      tip.hidden = false;
-      tip.style.left = Math.min(ev.clientX + 12, innerWidth - tip.offsetWidth - 8) + 'px';
-      tip.style.top = (ev.clientY - tip.offsetHeight - 10) + 'px';
-    });
-    row.addEventListener('pointerleave', () => { tip.hidden = true; });
+    const share = d3.format('.1%')(r[m] / tot[m]) + ' of revenues in ' + y, series = lineYears(r.line_id);
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', r.label + ': ' + window.bp.fmt(r[m], m) + ', ' + share + '. Every year: ' + yearsText(series, m));
+    yearsTip(row, { title: r.label, sub: window.bp.fmt(r[m], m) + ', ' + share, m, series });
     el.append(row);
   });
   const n = document.createElement('p'); n.className = 'bp-muted'; n.style.margin = 'var(--cds-gap-sm) 0 0';
-  n.textContent = (m === 'nominal' ? 'As budgeted.' : m === 'real' ? 'After inflation.' : 'Per resident, after inflation.') + ' Shares are of all revenue from outside the City in ' + y + '.';
+  n.textContent = (m === 'nominal' ? 'As budgeted.' : m === 'real' ? 'After inflation.' : 'Per resident, after inflation.') + ' Shares are of all revenue from outside the City in ' + y + '. Point at a bar to see every year.';
   el.append(n);
 });
 </script>
@@ -1622,7 +1639,8 @@ dash.draw('rev-mix', (el) => {
   const name = (r) => r.program + (r.corporate ? ' (city-wide account)' : '');
 
   // One line: label, bar, amount, share of `of`. Without `max` it is a heading and has no bar.
-  function line(tag, label, v, m, of, ofWhat, max, soft, est) {
+  // `series` ([{ y, v }]) puts every year in the tooltip; only for lines that mean the same thing every year.
+  function line(tag, label, v, m, of, ofWhat, max, soft, est, series) {
     const r = document.createElement(tag); r.className = 'bp-mix' + (max ? '' : ' bp-wtotal');
     const a = document.createElement('span'); a.className = 'bp-wlabel'; a.textContent = label;
     const bw = document.createElement('span');
@@ -1635,7 +1653,10 @@ dash.draw('rev-mix', (el) => {
     const sh = document.createElement('span'); sh.className = 'bp-share'; sh.textContent = pc(v, of);
     r.append(a, bw, c, sh);
     if (tag !== 'summary') { r.setAttribute('role', 'group'); r.setAttribute('aria-label', label + ': ' + amt(v, m) + ', ' + sh.textContent + ' of ' + ofWhat); }
-    if (max) {
+    if (series) {
+      yearsTip(r, { title: label, sub: max ? amt(v, m) + ', ' + d3.format('.1%')(v / of).replace('-', '−') + ' of ' + ofWhat + ' in ' + series.at(-1).y : '', m, series,
+        color: soft ? 'var(--cds-chart-muted)' : undefined }, { opens: tag === 'summary' });
+    } else if (max) {
       const tip = sparkTip();
       r.addEventListener('pointermove', (ev) => {
         const b = document.createElement('b'); b.textContent = label;
@@ -1687,7 +1708,8 @@ dash.draw('rev-mix', (el) => {
     const d = dash.data('other_revenue'); if (d.status !== 'ok' || !d.data.length) return null;
     const [y0, y1] = d3.extent(d.data, (r) => r.year);
     const at = (y, p) => d.data.find((r) => r.year === y && r.part === p);
-    return { y0, y1, at, sum: (y, m) => d3.sum(d.data.filter((r) => r.year === y), (r) => r[m]), now: d.data.filter((r) => r.year === y1) };
+    const ys = [...new Set(d.data.map((r) => r.year))].sort();
+    return { y0, y1, at, years: (f) => ys.map((y) => ({ y, v: f(y) ?? null })), sum: (y, m) => d3.sum(d.data.filter((r) => r.year === y), (r) => r[m]), now: d.data.filter((r) => r.year === y1) };
   }
   dash.draw('find-other', (el) => {
     const o = otherRevenue(); el.textContent = ''; if (!o) return;
@@ -1704,23 +1726,24 @@ dash.draw('rev-mix', (el) => {
     const m = window.bp.measure, est = o.now[0].estimated_real && m !== 'nominal' ? ' est.' : '';
     const T = o.sum(o.y1, m), max = d3.max(o.now, (r) => Math.abs(r[m]));
     // The last column holds the first year's amount instead of a share.
-    const then = (row, v, label, now) => {
+    const then = (row, v, label, series) => {
       row.lastChild.textContent = v == null ? '\u2014' : amt(v, m);
-      if (label && row.tagName !== 'SUMMARY') row.setAttribute('aria-label', label + ': ' + amt(now, m) + ' in ' + o.y1 + ', ' + row.lastChild.textContent + ' in ' + o.y0);
+      if (row.tagName !== 'SUMMARY') row.setAttribute('aria-label', label + ': ' + yearsText(series, m));
       return row;
     };
     const head = line('div', 'Year', 0, m, 1, '', null); head.children[2].textContent = o.y1; head.lastChild.textContent = o.y0; head.setAttribute('aria-label', 'Amounts in ' + o.y1 + ', then ' + o.y0);
-    el.append(head, then(line('div', 'All other revenue', T, m, T, 'it', null, false, est), o.sum(o.y0, m), 'All other revenue', T));
+    const totals = o.years((y) => o.sum(y, m));
+    el.append(head, then(line('div', 'All other revenue', T, m, T, 'it', null, false, est, totals), o.sum(o.y0, m), 'All other revenue', totals));
     [...o.now].sort((a, b) => (a.part === REST) - (b.part === REST) || b[m] - a[m]).forEach((r) => {
-      const key = 'other|' + r.part, was = o.at(o.y0, r.part);
-      const row = then(line(r.note ? 'summary' : 'div', r.part, r[m], m, T, 'all other revenue', max, r.part === REST), was ? was[m] : null, r.part, r[m]);
+      const key = 'other|' + r.part, was = o.at(o.y0, r.part), series = o.years((y) => o.at(y, r.part)?.[m]);
+      const row = then(line(r.note ? 'summary' : 'div', r.part, r[m], m, T, 'all other revenue', max, r.part === REST, '', series), was ? was[m] : null, r.part, series);
       if (!r.note) { el.append(row); return; }
       const box = document.createElement('details'); box.className = 'bp-acct'; box.open = opened.has(key);
       box.addEventListener('toggle', () => { opened[box.open ? 'add' : 'delete'](key); });
       const body = document.createElement('div'); body.className = 'bp-acct-body'; say(body, r.note);
       box.append(row, body); el.append(box);
     });
-    say(el, (m === 'nominal' ? 'As budgeted.' : m === 'real' ? 'After inflation.' : 'Per resident, after inflation.') + ' Bars show ' + o.y1 + '. Select a part to see what it holds.').style.margin = 'var(--cds-gap-sm) 0 0';
+    say(el, (m === 'nominal' ? 'As budgeted.' : m === 'real' ? 'After inflation.' : 'Per resident, after inflation.') + ' Bars show ' + o.y1 + '; point at one to see every year. Select a part to see what it holds.').style.margin = 'var(--cds-gap-sm) 0 0';
   });
 
   dash.draw('exp-inside', (el) => {
@@ -1775,21 +1798,25 @@ dash.draw('rev-mix', (el) => {
     const o = vague(el); if (!o || !o.now.length) return;
     const m = window.bp.measure, est = o.now[0].estimated_real && m !== 'nominal' ? ' est.' : '';
     const T = d3.sum(o.now, (r) => r[m]), T0 = d3.sum(o.then, (r) => r[m]), max = d3.max(o.now, (r) => r[m]);
-    const then = (row, label, now, v) => {
+    const ys = [...new Set(o.other.map((r) => r.year))].sort();
+    // Every year of the rows `f` picks; null in a year with none.
+    const years = (f) => ys.map((y) => { const q = o.other.filter((r) => r.year === y && f(r)); return { y, v: q.length ? d3.sum(q, (r) => r[m]) : null }; });
+    const then = (row, label, series, v) => {
       row.lastChild.textContent = v == null ? '\u2014' : amt(v, m);
-      if (row.tagName !== 'SUMMARY') row.setAttribute('aria-label', label + ': ' + amt(now, m) + ' in ' + o.y1 + ', ' + (v == null ? 'none' : amt(v, m)) + ' in ' + o.y0);
+      if (row.tagName !== 'SUMMARY') row.setAttribute('aria-label', label + ': ' + yearsText(series, m));
       return row;
     };
     const head = line('div', 'Year', 0, m, 1, '', null); head.children[2].textContent = o.y1; head.lastChild.textContent = o.y0;
     head.setAttribute('aria-label', 'Amounts in ' + o.y1 + ', then ' + o.y0);
-    el.append(head, then(line('div', 'All programs', T, m, T, 'it', null, false, est), 'All programs', T, T0));
+    const totals = years(() => true);
+    el.append(head, then(line('div', 'All programs', T, m, T, 'it', null, false, est, totals), 'All programs', totals, T0));
     const rs = [...o.now].sort((a, b) => b[m] - a[m]), top = rs.slice(0, 10), rest = rs.slice(10);
-    const was = (r) => o.then.find((q) => q.program === r.program && q.corporate === r.corporate);
+    const same = (r) => (q) => q.program === r.program && q.corporate === r.corporate, was = (r) => o.then.find(same(r));
     // What other public documents say, kept with the parts of Outsourcing in latest.json.
     const lt = dash.data('latest'), ctx = lt.status === 'ok' ? lt.data.find((r) => r.context && r.part === rs[0].label)?.context : null;
     top.forEach((r) => {
-      const has = ctx && r.program === ctx.program, w = was(r);
-      const row = then(line(has ? 'summary' : 'div', name(r), r[m], m, T, 'this label', max), name(r), r[m], w ? w[m] : null);
+      const has = ctx && r.program === ctx.program, w = was(r), series = years(same(r));
+      const row = then(line(has ? 'summary' : 'div', name(r), r[m], m, T, 'this label', max, false, '', series), name(r), series, w ? w[m] : null);
       if (!has) { el.append(row); return; }
       const key = 'vague|' + r.program, box = document.createElement('details'); box.className = 'bp-acct'; box.open = opened.has(key);
       box.addEventListener('toggle', () => { opened[box.open ? 'add' : 'delete'](key); });
@@ -1797,10 +1824,10 @@ dash.draw('rev-mix', (el) => {
       sourced(body, ctx); box.append(row, body); el.append(box);
     });
     if (rest.length) {
-      const v = d3.sum(rest, (r) => r[m]), seen = new Set(top.map(was));
-      el.append(then(line('div', 'All others', v, m, T, 'this label', max, true), 'All others', v, d3.sum(o.then.filter((r) => !seen.has(r)), (r) => r[m])));
+      const v = d3.sum(rest, (r) => r[m]), seen = new Set(top.map(was)), series = years((r) => !top.some((t) => same(t)(r)));
+      el.append(then(line('div', 'All others', v, m, T, 'this label', max, true, '', series), 'All others', series, d3.sum(o.then.filter((r) => !seen.has(r)), (r) => r[m])));
     }
-    say(el, basis(m) + ' Bars show ' + o.y1 + '. The City uses this label in every year\u2019s file, but a program can move costs into or out of it, so a rise isn\u2019t always new spending.' +
+    say(el, basis(m) + ' Bars show ' + o.y1 + '; point at one to see every year. The City uses this label in every year\u2019s file, but a program can move costs into or out of it, so a rise isn\u2019t always new spending.' +
       (ctx ? ' Select ' + ctx.program + ' to see what its own documents say.' : '')).style.margin = 'var(--cds-gap-sm) 0 0';
   });
   dash.draw('labels-more', (el) => {

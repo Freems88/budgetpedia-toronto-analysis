@@ -132,6 +132,10 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
   `program_detail.json` those have every year, and all other programs have the latest year only.
 - Program table has a trend column (every year, own scale from zero). It replaced the separate grid of program
   charts, which listed the same programs again.
+- Every-year tooltip (`yearsTip` in `site/index.html`): small bars for every year, on rows that show only one or two years up front.
+  Used by both program table views, "What drove the change" (the two compared years are darker), the latest year's revenue sources,
+  "What's in all other revenue" and "Other Expenses" by program. Use it only where a line means the same thing every year, so not on the
+  latest-year-only charts or "Who draws from reserves". A year without the line shows a dash. The row's label carries the same numbers.
 - Program table: columns sort (names A to Z first, numbers largest first). Selecting a program opens a detail row
   from `data/program_detail.json`: expenses by upstream's group, the program's own revenues, and expenses by the
   City's service names (not matched across years). It sums to the table's totals. Only caveats with a
