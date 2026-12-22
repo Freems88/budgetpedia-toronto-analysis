@@ -1,0 +1,6 @@
+key,adj_type,group,adj_category,commitment_items,label,note
+other-expenses,expense,Outsourcing,,Other Expenses,Labelled only “Other Expenses”,
+reserve-draws,,,Contributions from reserves,,Drawn from reserves,"This is about where money comes from, not what it buys. The City's rows say only that the money comes from a reserve or reserve fund, not which one. For some earlier years, Budgetpedia traced part of the city-wide draws to named funds."
+contracts-general,expense,Outsourcing,,Contr Srv - General;Contracted Services - General,Contracts labelled only “General”,"The program can be seen, but not the service or who is paid."
+misc-materials,expense,Direct service costs,,Misc Materials,Materials labelled only “Misc”,"The program can be seen, but not what kind of materials."
+unnamed-revenue,revenue,All other revenue,,Sundry Revenue;Contrib - Other;Cont-Others,Revenue with no named source,"The City labels these rows only “Sundry Revenue”, “Contrib - Other” or “Cont-Others”."

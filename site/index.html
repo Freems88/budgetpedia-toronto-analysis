@@ -221,7 +221,7 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 
   <div class="bp-toolbar">
     <nav class="bp-nav" aria-label="Sections">
-      <a href="#revenues">Revenues</a><a href="#expenses">Expenses</a><a href="#surplus">Surplus</a><a href="#who">Who runs it</a><a href="#programs">Programs</a><a href="#growth">What changed</a><a href="#walk">City's budget</a><a href="#notes">Notes</a>
+      <a href="#revenues">Revenues</a><a href="#expenses">Expenses</a><a href="#surplus">Surplus</a><a href="#who">Who runs it</a><a href="#programs">Programs</a><a href="#growth">What changed</a><a href="#labels">Vague labels</a><a href="#walk">City's budget</a><a href="#notes">Notes</a>
     </nav>
     <div class="bp-controls" role="group" aria-label="Show amounts as" id="measure">
       <button type="button" data-measure="nominal" aria-pressed="true">As budgeted</button>
@@ -333,6 +333,16 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
     <div class="bp-gpick" data-draw="growth-pick" data-source="growth"></div>
     <p class="bp-lede" data-draw="growth-sentence" data-source="growth"></p>
     <div class="bp-card bp-growth-card" data-draw="growth-chart" data-source="growth" id="growth-chart" data-embeddable></div>
+  </section>
+
+  <section id="labels">
+    <h2>What the City’s labels don’t tell you</h2>
+    <p class="bp-lede bp-finding" data-draw="find-labels" data-source="labels statement"></p>
+    <p class="bp-muted">These are rows in the City’s budget file whose label doesn’t say what the money buys, or where it comes from. That doesn’t mean the money is hidden or misspent, and other public documents may say more. Spending here is each program’s, whoever pays for it: taxes, fares, fees or other governments.</p>
+    <h3 class="bp-subhead">Labelled only “Other Expenses”</h3>
+    <div class="bp-card bp-mix-card" data-draw="labels-other" data-source="labels" id="labels-other" data-embeddable></div>
+    <h3 class="bp-subhead">Other labels that say little, <span data-draw="last-year">—</span></h3>
+    <div class="bp-card bp-mix-card" data-draw="labels-more" data-source="labels" id="labels-more" data-embeddable></div>
   </section>
 
   <section id="walk">
@@ -457,7 +467,7 @@ document.querySelectorAll('#measure button').forEach((btn) => {
     document.querySelectorAll('#measure button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
     ['tile-rev', 'tile-exp', 'tile-sur', 'tile-rev-change', 'tile-exp-change', 'tile-sur-change',
      'tile-rev-spark', 'tile-exp-spark', 'tile-sur-spark', 'rev-mix', 'rev-other', 'park', 'sur-wf', 'sur-flow', 'sur-by', 'who-runs', 'res-time', 'sur-who',
-     'grid-revenues', 'grid-expenses', 'grid-transfers', 'programs-table', 'money-to', 'exp-inside', 'growth-sentence', 'growth-chart'].forEach((n) => dash.draw(n));
+     'grid-revenues', 'grid-expenses', 'grid-transfers', 'programs-table', 'money-to', 'exp-inside', 'labels-other', 'labels-more', 'growth-sentence', 'growth-chart'].forEach((n) => dash.draw(n));
   });
 });
 </script>
@@ -1653,6 +1663,12 @@ dash.draw('rev-mix', (el) => {
   const card = (el) => { const c = document.createElement('div'); c.className = 'bp-card bp-mix-card'; el.append(c); return c; };
   const say = (el, t) => { const p = document.createElement('p'); p.className = 'bp-muted'; p.textContent = t; el.append(p); return p; };
 
+  const sourced = (el, cx) => {
+    const p = say(el, cx.text + ' Sources: ');
+    cx.sources.forEach((s, i) => { const a = document.createElement('a'); a.href = s.url; a.textContent = s.label; p.append(i ? '; ' : '', a); });
+    p.append('.');
+  };
+
   const SOURCES = ['Federal support', 'Provincial support', 'User fees and licences'];
   dash.draw('money-to', (el) => {
     const data = ready(el); if (!data) return;
@@ -1727,11 +1743,7 @@ dash.draw('rev-mix', (el) => {
         const body = document.createElement('div'); body.className = 'bp-acct-body';
         if (q.ps[0].note) say(body, q.ps[0].note);
         const cx = q.ps[0].context;
-        if (cx) {
-          const p = say(body, cx.text + ' Sources: ');
-          cx.sources.forEach((s, i) => { const a = document.createElement('a'); a.href = s.url; a.textContent = s.label; p.append(i ? '; ' : '', a); });
-          p.append('.');
-        }
+        if (cx) sourced(body, cx);
         programs(body, q.ps, m, q.v, 'this part', max, 8);
         box.append(body); c.append(box);
       });
@@ -1739,6 +1751,77 @@ dash.draw('rev-mix', (el) => {
     const left = d3.rollups(ex.filter((r) => !r.part), (v) => d3.sum(v, (r) => r[m]), (r) => r.group).map(([g, v]) => g.toLowerCase() + ' (' + amt(v, m) + ')');
     say(el, (m === 'nominal' ? 'As budgeted.' : m === 'real' ? 'After inflation.' : 'Per resident, after inflation.') +
       ' Shares are of each kind, and inside an opened part, of that part. These three are ' + d3.format('.0%')(d3.sum(groups, (q) => q.T) / all) + ' of expenses.' + (left.length ? ' The rest is ' + left.join(' and ') + '.' : ''));
+  });
+
+  // Labels that don't say what the money is for. "Other Expenses" by program, then the other labels.
+  function vague(el) {
+    const d = dash.data('labels'); el.replaceChildren();
+    if (d.status === 'error') el.textContent = 'This part couldn\u2019t load its data.';
+    if (d.status !== 'ok' || !d.data.length) return null;
+    const other = d.data.filter((r) => r.key === 'other-expenses'), [y0, y1] = d3.extent(other, (r) => r.year);
+    return { all: d.data, other, y0, y1, now: other.filter((r) => r.year === y1), then: other.filter((r) => r.year === y0) };
+  }
+  const basis = (m) => (m === 'nominal' ? 'As budgeted.' : m === 'real' ? 'After inflation.' : 'Per resident, after inflation.');
+  dash.draw('find-labels', (el) => {
+    const o = vague(el), s = dash.data('statement'); if (!o || !o.now.length || s.status !== 'ok') return;
+    const f = (v) => window.bp.fmt(v, 'nominal'), each = (v) => '$' + d3.format(',.0f')(v);
+    const T = d3.sum(o.now, (r) => r.nominal), top = d3.greatest(o.now, (r) => r.nominal);
+    const all = s.data.find((r) => r.line_id === 'Operating|Expenses|' && r.year === o.y1);
+    el.textContent = 'In ' + o.y1 + ', ' + f(T) + ' of spending is labelled only \u201cOther Expenses\u201d. That is ' + d3.format('.1%')(T / all.nominal) + ' of expenses, or about ' +
+      each(d3.sum(o.now, (r) => r.per_resident)) + ' per resident. The largest amount is ' + top.program + ', ' + f(top.nominal) + ', or about ' + each(top.per_resident) + ' per resident. Amounts as budgeted.';
+  });
+  dash.draw('labels-other', (el) => {
+    el.classList.add('bp-then');
+    const o = vague(el); if (!o || !o.now.length) return;
+    const m = window.bp.measure, est = o.now[0].estimated_real && m !== 'nominal' ? ' est.' : '';
+    const T = d3.sum(o.now, (r) => r[m]), T0 = d3.sum(o.then, (r) => r[m]), max = d3.max(o.now, (r) => r[m]);
+    const then = (row, label, now, v) => {
+      row.lastChild.textContent = v == null ? '\u2014' : amt(v, m);
+      if (row.tagName !== 'SUMMARY') row.setAttribute('aria-label', label + ': ' + amt(now, m) + ' in ' + o.y1 + ', ' + (v == null ? 'none' : amt(v, m)) + ' in ' + o.y0);
+      return row;
+    };
+    const head = line('div', 'Year', 0, m, 1, '', null); head.children[2].textContent = o.y1; head.lastChild.textContent = o.y0;
+    head.setAttribute('aria-label', 'Amounts in ' + o.y1 + ', then ' + o.y0);
+    el.append(head, then(line('div', 'All programs', T, m, T, 'it', null, false, est), 'All programs', T, T0));
+    const rs = [...o.now].sort((a, b) => b[m] - a[m]), top = rs.slice(0, 10), rest = rs.slice(10);
+    const was = (r) => o.then.find((q) => q.program === r.program && q.corporate === r.corporate);
+    // What other public documents say, kept with the parts of Outsourcing in latest.json.
+    const lt = dash.data('latest'), ctx = lt.status === 'ok' ? lt.data.find((r) => r.context && r.part === rs[0].label)?.context : null;
+    top.forEach((r) => {
+      const has = ctx && r.program === ctx.program, w = was(r);
+      const row = then(line(has ? 'summary' : 'div', name(r), r[m], m, T, 'this label', max), name(r), r[m], w ? w[m] : null);
+      if (!has) { el.append(row); return; }
+      const key = 'vague|' + r.program, box = document.createElement('details'); box.className = 'bp-acct'; box.open = opened.has(key);
+      box.addEventListener('toggle', () => { opened[box.open ? 'add' : 'delete'](key); });
+      const body = document.createElement('div'); body.className = 'bp-acct-body';
+      sourced(body, ctx); box.append(row, body); el.append(box);
+    });
+    if (rest.length) {
+      const v = d3.sum(rest, (r) => r[m]), seen = new Set(top.map(was));
+      el.append(then(line('div', 'All others', v, m, T, 'this label', max, true), 'All others', v, d3.sum(o.then.filter((r) => !seen.has(r)), (r) => r[m])));
+    }
+    say(el, basis(m) + ' Bars show ' + o.y1 + '. The City uses this label in every year\u2019s file, but a program can move costs into or out of it, so a rise isn\u2019t always new spending.' +
+      (ctx ? ' Select ' + ctx.program + ' to see what its own documents say.' : '')).style.margin = 'var(--cds-gap-sm) 0 0';
+  });
+  dash.draw('labels-more', (el) => {
+    el.classList.add('bp-then');
+    const o = vague(el); if (!o) return;
+    const m = window.bp.measure, each = m !== 'real_per_resident';
+    const rs = d3.groups(o.all.filter((r) => r.key !== 'other-expenses'), (r) => r.key).map(([k, ps]) => ({ k, ps, v: d3.sum(ps, (r) => r[m]), pp: d3.sum(ps, (r) => r.per_resident) })).sort((a, b) => b.v - a.v);
+    if (!rs.length) return;
+    const est = rs[0].ps[0].estimated_real && m !== 'nominal' ? ' est.' : '', max = rs[0].v;
+    const head = line('div', 'Label', 0, m, 1, '', null); head.children[2].textContent = 'Amount' + est; head.lastChild.textContent = each ? 'Per resident' : '';
+    head.setAttribute('aria-label', 'Amount' + (each ? ', then as budgeted per resident' : ''));
+    el.append(head);
+    rs.forEach((q) => {
+      const key = 'vague|' + q.k, box = document.createElement('details'); box.className = 'bp-acct'; box.open = opened.has(key);
+      box.addEventListener('toggle', () => { opened[box.open ? 'add' : 'delete'](key); });
+      const row = line('summary', q.ps[0].label, q.v, m, q.v, 'it', max); row.lastChild.textContent = each ? '$' + d3.format(',.0f')(q.pp) : '';
+      const body = document.createElement('div'); body.className = 'bp-acct-body'; say(body, q.ps[0].note);
+      programs(body, q.ps, m, q.v, 'this label', max, 6);
+      box.append(row, body); el.append(box);
+    });
+    say(el, basis(m) + ' Select a label to see which programs use it; shares there are of that label.' + (each ? ' The per-resident column is as budgeted.' : '') + ' Don\u2019t add these up: reserve draws and revenue are money coming in, and the rest is spending.').style.margin = 'var(--cds-gap-sm) 0 0';
   });
 
   // Where the largest part of each government's money goes, with the first year's amount when the name is the same.

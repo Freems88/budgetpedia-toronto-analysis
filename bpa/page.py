@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import caveats, config, crosswalk, funds, groups, load, parking, positions, readiness, review
+from . import caveats, config, crosswalk, funds, groups, labels, load, parking, positions, readiness, review
 from .analyses import statement_trends
 
 # How each statement line is shown. Sign: positive = money in the direction the label says.
@@ -210,7 +210,7 @@ def _part_context(r: pd.DataFrame, year: int) -> dict:
             print(f"part-context.csv: left out the {x.year} note on '{x.label}': {x.program} is {got:,.1f}M in {year}, the note says {x.amount_millions}M.")
             continue
         links = [dict(zip(("label", "url"), q.split("|", 1))) for q in x.sources.split(";") if q]
-        out[(x.group, x.label)] = {"text": x.text, "sources": links}
+        out[(x.group, x.label)] = {"program": x.program, "text": x.text, "sources": links}
     return out
 
 
@@ -451,6 +451,20 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
     stray = {p for c in cav["match_program"] for p in c.split(";") if p} - set(nrows["program_canonical"])
     if stray:
         raise WalkError(f"caveats.csv: no program is named {sorted(stray)}. Use upstream's display names.")
+    vague = {
+        "rows": labels.build(nrows, last, f, base),
+        "meta": _meta(manifest, "output/{year}.normalized-budget.csv")
+                + [{"label": "Labels", "value": (config.REGISTRY / "vague-labels.csv").read_text(encoding="utf-8"), "type": "code"},
+                   {"label": "Years", "value": f"'Other Expenses' for every year, because the City uses that label in all of them; the others for {last} only."},
+                   {"label": "per_resident", "value": "As budgeted, divided by population. real_per_resident is after inflation."},
+                   {"label": "labels.py", "value": Path(labels.__file__).read_text(encoding="utf-8"), "type": "code", "lang": "python"}],
+    }
+    # The same rows are a part of Outsourcing in latest.json, so the two have to agree.
+    for lab in {x["label"] for x in vague["rows"] if x["key"] in (labels.EVERY_YEAR, "contracts-general")}:
+        a = sum(x["nominal"] for x in vague["rows"] if x["label"] == lab and x["year"] == last)
+        b = sum(x["nominal"] for x in latest["rows"] if x["part"] == lab)
+        if abs(a - b) > 100:
+            raise WalkError(f"labels: '{lab}' is {a:,} here and {b:,} in latest.json.")
     links = {"rows": load.year_links(repo, years), "meta": _meta(manifest, "README.md")}
     staff = {
         "rows": positions.build(repo, nrows, years),
@@ -479,6 +493,6 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
 
     d = out / "page"
     d.mkdir(parents=True, exist_ok=True)
-    for name, doc in (("statement", statement_doc()), ("programs", programs), ("program_detail", detail), ("walk", walk), ("growth", growth), ("reserves", reserves), ("latest", latest), ("other_revenue", other_revenue), ("parking", tickets), ("links", links), ("moves", moves), ("positions", staff), ("surplus_by_funding", by_funding), ("organization", organization), ("notes", notes_doc)):
+    for name, doc in (("statement", statement_doc()), ("programs", programs), ("program_detail", detail), ("walk", walk), ("growth", growth), ("reserves", reserves), ("latest", latest), ("other_revenue", other_revenue), ("parking", tickets), ("links", links), ("moves", moves), ("positions", staff), ("surplus_by_funding", by_funding), ("organization", organization), ("labels", vague), ("notes", notes_doc)):
         (d / f"{name}.json").write_text(json.dumps(doc, indent=1, allow_nan=False), encoding="utf-8")
     return d

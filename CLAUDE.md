@@ -43,6 +43,7 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
 | `reconciliation-steps.csv` | A plain label for each of upstream's reconciliation step ids (C01, J04 …), so steps with one purpose show as one bar in the walk. Amounts and reasons are upstream's. | When upstream adds a step id: the build prints it and shows it as "Other" until it has a label. |
 | `expense-parts.csv` | Plain labels for the City's own labels inside Direct service costs, Outsourcing and Grants and transfers, for the latest year. The first rule that matches a row wins, and the rest is "Everything else". `note` shows when a part is opened. | When the build prints that a rule matched no rows (the City renamed a label), or "Everything else" gets large. |
 | `other-revenue-parts.csv` | Plain labels for upstream's grouping rules inside "All other revenue", every year. A rule counts only when its rows have the City sub-category beside it. The row with no rule is the note for "Everything else". | When the build prints that a rule matched no rows. |
+| `vague-labels.csv` | The City's labels that don't say what money buys or where it comes from, for "What the City's labels don't tell you". `commitment_items` lists every spelling, split by `;`. | When the build prints that a label matched no rows, or a new vague label gets large. |
 | `parking-notes.csv` | What a reader needs to compare the parking ticket years. `costs_include_support` is `yes` where the costs also cover other programs' ticket work (2019), so that year isn't compared on what is left. | When upstream's parking table for a year changes, or a new year is added. |
 | `part-context.csv` | What other public documents (such as the TTC's budget report) say about a part in `expense-parts.csv`, for one year, with links. Say plainly when a document doesn't confirm that a cost is in the City's row. Left out by the build when the year or the program's amount no longer matches. | When the build prints that it left one out, or a new document explains a vague label. |
 | `reserve-funds.csv` | Reserve funds that upstream's page gives in a sentence, not a table. Each has a quote, and is dropped when the quote leaves upstream's page. | When upstream traces a corporate draw in prose. |
@@ -59,7 +60,7 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
   Both are validated, and an earlier custom teal failed the check.
 - Style: a sticky toolbar holds the section links and the amounts toggle. Figures use the sans font with lining,
   tabular digits (Georgia's old-style digits looked uneven); the serif is kept for the page title only.
-- Section order: the money (revenues, expenses, surplus), who gets it (who runs it, programs, what changed), then the walk
+- Section order: the money (revenues, expenses, surplus), who gets it (who runs it, programs, what changed), then vague labels, the walk
   from the City's totals and the notes. The header links to the walk. Each section opens with a
   finding, then how to read the chart, then the chart. Keep findings beside the chart they're about, not after a long table.
 - Headline tiles each carry a small trend line. Small-multiple grids pick a column count that leaves no card alone
@@ -111,6 +112,10 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
   (federal, provincial, user fees), "What's inside each kind" (parts of the three large expense groups, each opening to its
   programs), and the program table's default "All programs" view. One year needs no name matching.
   Don't extend these across years: the City's labels change. City-wide accounts are listed but tagged.
+- "What the City's labels don't tell you" (`bpa/labels.py`, `data/labels.json`): "Other Expenses" by program, latest and first year,
+  then four other vague labels for the latest year. Only "Other Expenses" goes across years, because every year's file uses that exact
+  label. Keep the line saying a vague label doesn't mean money is hidden or misspent, and that spending is not all from taxes. The TTC
+  note comes from `part-context.csv`. A chart that follows the amounts toggle must be in the redraw list near the top of the page scripts.
 - Staff positions (`bpa/positions.py`, `data/positions.json`), from upstream's `data/summaries/{year}.staff-positions.csv`: a
   column in the "All programs" view and a section in each program's detail. Add up only `total` and `book only` rows.
   A row is tied to a program only by an identical name (Council's or upstream's `book_program`); the TTC's two lines share

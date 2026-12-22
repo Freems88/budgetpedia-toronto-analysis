@@ -68,6 +68,7 @@ bpa/
   measures.py      constant dollars, per resident, YoY, shares (estimated CPI/population are labelled)
   crosswalk.py     match programs across years by upstream's approved codes
   groups.py        who runs each program, and rates or taxes, from upstream's approved groupings
+  labels.py        rows whose label doesn't say what the money is for
   caveats.py       attach caveat ids to output lines
   analyses/
     statement_trends.py
@@ -81,6 +82,7 @@ registry/          hand-kept tables (judgements, not code)
   year-status.csv        review status the code can't see
   caveats.csv            known problems → which years/lines they touch
   part-context.csv       what other public documents say about a vaguely labelled expense
+  vague-labels.csv       the City's labels that say little, for the page's section on them
   expense-parts.csv      plain labels for what each kind of expense buys (latest year)
   pending-decisions.csv  what upstream hasn't settled, and how the page treats it meanwhile
 ```
