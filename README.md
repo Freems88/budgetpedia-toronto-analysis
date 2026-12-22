@@ -31,7 +31,8 @@ re-run, or a statement line we refer to by name is gone), the build fails and th
 What still needs a person:
 
 - When upstream settles an item in `registry/pending-decisions.csv`, delete the row (or edit it).
-- Program matches need nothing: they come from upstream's `mappings/codes.programs.csv`.
+- Program, service and staff-position matches need nothing: they come from upstream's `mappings/codes.programs.csv`,
+  `codes.services.csv` and `staff-positions.program-codes.csv`.
 - Nothing for new years: each appears once upstream lists its spreadsheet as published, and the page's
   text, tiles and program table take their years from the data.
 
@@ -66,7 +67,7 @@ bpa/
   checks.py        contract checks: statement == sum of rows, balance ≈ 0, one produced_on per year
   readiness.py     year levels; analyses take --min-status
   measures.py      constant dollars, per resident, YoY, shares (estimated CPI/population are labelled)
-  crosswalk.py     match programs across years by upstream's approved codes
+  crosswalk.py     match programs and services across years by upstream's approved codes
   groups.py        who runs each program, and rates or taxes, from upstream's approved groupings
   labels.py        rows whose label doesn't say what the money is for
   caveats.py       attach caveat ids to output lines
@@ -91,7 +92,7 @@ registry/          hand-kept tables (judgements, not code)
 
 - Approved budgets, not spending.
 - Keep `amount` as published (revenue negative). `value` flips revenue to positive for reading.
-- A name mapping is a judgement, and it's upstream's: only its approved program codes are used.
+- A name mapping is a judgement, and it's upstream's: only its approved program and service codes are used.
 - Lines missing from a year stay blank, not zero. Program trends are limited to `continuous` programs, those in every year.
 - Every figure carries its caveat ids; global caveats head the summary.
 

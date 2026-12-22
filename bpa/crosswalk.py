@@ -1,9 +1,10 @@
-"""Program names across years, matched by upstream's approved program codes.
+"""Program and service names across years, matched by upstream's approved codes.
 
 Upstream's mappings/codes.programs.csv gives every published program name a code that follows the City's
 unit through renames; a unit that is created, split or merged gets a new code. mappings/program-scope-changes.csv
 lists the services that moved from one unit to another, so that a program's change isn't mistaken for growth or cuts.
-Both are upstream's judgements. This module applies approved rows only and matches nothing itself.
+mappings/codes.services.csv does the same for the services inside a program. A code follows the name, not
+what the service holds. All are upstream's judgements. This module applies approved rows only and matches nothing itself.
 """
 from __future__ import annotations
 
@@ -50,6 +51,39 @@ def apply(rows: pd.DataFrame, repo: Path) -> pd.DataFrame:
     twice = out.groupby(["year", "program_canonical"])["program"].nunique()
     if (twice > 1).any():
         raise ValueError(f"crosswalk: two programs in one year share a name to show: {list(twice[twice > 1].index)}")
+    return out
+
+
+def services(rows: pd.DataFrame, repo: Path) -> pd.DataFrame:
+    """Add service_name: the service's latest name inside its program, by upstream's approved service codes.
+
+    Needs program_code and program_canonical (see `apply`). A service that moved to another program keeps a
+    line in each, because a program's services have to add up to that program. A service with no approved
+    code keeps its own name in each year."""
+    code: dict[tuple[int, str, str], str] = {}
+    name: dict[tuple[str, str], tuple[int, str]] = {}
+    used = {(y, p, s.strip()) for y, p, s in rows[["year", "program_code", "service"]].drop_duplicates().itertuples(index=False)}
+    for r in _approved(repo, "codes.services.csv").itertuples():
+        for y in caveats.years(r.years):
+            # Our rows already carry upstream's display labels, so a code answers to both names.
+            for n in {r.published_name.strip(), r.display_name.strip()}:
+                key = (y, r.program_code, n)
+                if key not in used:
+                    continue
+                if code.get(key, r.code) != r.code:
+                    raise ValueError(f"codes.services.csv: {key} has two codes, {code[key]} and {r.code}.")
+                code[key] = r.code
+                name[(r.program_code, r.code)] = max(name.get((r.program_code, r.code), (0, "")), (y, r.display_name.strip()))
+    out = rows.copy()
+    keys = list(zip(out["year"], out["program_code"], out["service"].str.strip()))
+    for y, p, s in sorted(set(keys) - set(code)):
+        print(f"crosswalk: {y} service '{s}' ({p}) has no approved service code upstream; it isn't matched to other years.")
+    out["service_code"] = [code.get(k, "") for k in keys]
+    out["service_name"] = [name[(k[1], code[k])][1] if k in code else k[2] for k in keys]
+    # Two services that share a name to show would be added together, so stop instead.
+    twice = out[out["service_code"] != ""].groupby(["program_canonical", "service_name"])["service_code"].nunique()
+    if (twice > 1).any():
+        raise ValueError(f"crosswalk: two services in one program share a name to show: {list(twice[twice > 1].index)}")
     return out
 
 

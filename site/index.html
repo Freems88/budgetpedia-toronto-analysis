@@ -859,7 +859,11 @@ function progDetail(cell, program, m, ys) {
     section(cell, 'Staff positions', [l], false, null, (v) => count(v, 1));
     const yrs = (k) => ys.filter((y) => staff.by.get(y)?.[k]).join(', '), rec = yrs('rec'), book = yrs('book');
     const q = staff.by.get(y1), p = document.createElement('p'); p.className = 'bp-muted';
+    // Upstream ties the City's staffing lists to programs; say so when the City's name there is another one.
+    const plain = (s) => s.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]/g, '');
+    const listed = q && !staff.shared ? q.names.filter((x) => plain(x) !== plain(program)) : [];
     p.textContent = 'Full-time equivalents, operating and capital.' +
+      (listed.length ? ' In ' + y1 + ' the City lists them as ' + listed.join(' and ') + '.' : '') +
       (!q ? '' : q.op == null || q.cap == null ? ' The City doesn\u2019t say how many work on capital projects in ' + y1 + '.'
         : q.cap ? ' In ' + y1 + ', ' + count(q.cap, 1) + ' of them work on capital projects.' : ' In ' + y1 + ', none are for capital projects.') +
       (book ? ' From the City\u2019s budget book, because Council\u2019s decision gives no figure: ' + book + '.' : '') +
@@ -869,7 +873,7 @@ function progDetail(cell, program, m, ys) {
   }
   if (svc.length) section(cell, 'By service', svc, true, null);
   const n = document.createElement('p'); n.className = 'bp-muted';
-  n.textContent = (one ? 'Only ' + y1 + ' is shown, because this program isn\u2019t in every year\u2019s budget. ' : '') + 'Groups are Budgetpedia\u2019s. Services are named as the City lists them' + (one ? '' : ' each year; a renamed service shows as two lines, each with years left blank') + '. Reserves are money the program puts into or draws from the City\u2019s reserves; they aren\u2019t in its expenses or revenues. Charges between divisions are left out. Notes that cover a whole statement line are listed under Notes on the figures.';
+  n.textContent = (one ? 'Only ' + y1 + ' is shown, because this program isn\u2019t in every year\u2019s budget. ' : '') + 'Groups are Budgetpedia\u2019s. Services are named as the City lists them' + (one ? '' : '; a renamed one is followed using Budgetpedia\u2019s service codes, and what it holds can still change') + '. Reserves are money the program puts into or draws from the City\u2019s reserves; they aren\u2019t in its expenses or revenues. Charges between divisions are left out. Notes that cover a whole statement line are listed under Notes on the figures.';
   cell.append(n);
 
   function section(parent, title, ls, withShare, totalLabel, fmt = money) {
@@ -887,7 +891,14 @@ function progDetail(cell, program, m, ys) {
     const ext = [Math.min(0, d3.min(allVals) ?? 0), Math.max(0, d3.max(allVals) ?? 0)];
     ls.forEach((l) => {
       const tr = tb.insertRow();
-      tr.insertCell().textContent = l.label;
+      const c0 = tr.insertCell(); c0.textContent = l.label;
+      if (!one) {
+        const was = d3.groups([...l.by.values()].filter((r) => r.listed_as), (r) => r.listed_as).map(([n, rs]) => {
+          const a = d3.min(rs, (r) => r.year), b = d3.max(rs, (r) => r.year);
+          return n + ' (' + (a === b ? a : a + '\u2013' + b) + ')';
+        });
+        if (was.length) { const s = document.createElement('div'); s.className = 'bp-muted'; s.textContent = 'Was: ' + was.join('; '); c0.append(s); }
+      }
       const v0 = l.by.get(y0)?.[m], v1 = l.by.get(y1)?.[m];
       if (!one) tr.insertCell().textContent = v0 != null ? fmt(v0) : '—';
       tr.insertCell().textContent = v1 != null ? fmt(v1) : '—';
@@ -1044,7 +1055,7 @@ function positionsOf(program) {
   d3.groups(d.data.filter((r) => r.programs.length && r.programs.every((p) => set.includes(p))), (r) => r.year).forEach(([y, rs]) => {
     if (new Set(rs.flatMap((r) => r.programs)).size < set.length) return;  // only part of the group is given that year
     const add = (k) => (rs.some((r) => r[k] == null) ? null : d3.sum(rs, (r) => r[k]));
-    by.set(y, { v: d3.sum(rs, (r) => r.positions), op: add('operating'), cap: add('capital'), book: rs.some((r) => r.basis === 'book estimate'), rec: rs.some((r) => r.basis === 'recommended') });
+    by.set(y, { v: d3.sum(rs, (r) => r.positions), op: add('operating'), cap: add('capital'), names: rs.map((r) => r.name), book: rs.some((r) => r.basis === 'book estimate'), rec: rs.some((r) => r.basis === 'recommended') });
   });
   return by.size ? { by, shared: joint ? set : null } : null;
 }
@@ -1146,6 +1157,8 @@ function allPrograms(el) {
     cap.textContent += ' Staff positions are full-time equivalents, including staff who work on capital projects.' +
       (joint ? ' * One figure covers ' + joint.programs.join(' and ') + '.' : '') +
       (P.some((r) => r.basis === 'book estimate') ? ' est.: from the City\u2019s budget book, because Council\u2019s decision gives no figure.' : '') +
+      P.filter((r) => r.programs.length === 1 && rows.find((q) => q.program === r.programs[0])?.corporate)
+        .map((r) => ' The positions at ' + r.programs[0] + ' are ' + r.name + '.').join('') +
       (loose.length ? ' The total also counts ' + loose.map((r) => r.name + ' (' + count(r.positions, 1) + ')').join(', ') + ', which the budget file doesn\u2019t list as a program.' : '');
   }
   cap.style.captionSide = 'bottom'; cap.style.textAlign = 'left';

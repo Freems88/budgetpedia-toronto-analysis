@@ -343,6 +343,7 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
     }
 
     nrows = crosswalk.apply(load.rows(repo, years), repo)  # upstream's approved program codes
+    nrows = crosswalk.services(nrows, repo)  # and its approved service codes
     exp = nrows[(nrows["adj_type"] == "expense") & (nrows["group"] != "Internal charges")]
     by_prog = exp.groupby(["program_canonical", "year"])["value"].sum().unstack().dropna()
     cpi = load.price_index(repo).set_index("year")["cpi"]
@@ -382,9 +383,12 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
     rv = pr[pr["adj_type"] == "revenue"]
     parts.append(rv.groupby(["program_canonical", "year", "group"])["value"].sum().reset_index()
                  .assign(kind="revenue", item="Revenues").rename(columns={"group": "label"}))
-    parts.append(e.assign(service=e["service"].str.strip())
-                 .groupby(["program_canonical", "year", "service"])["value"].sum().reset_index()
-                 .assign(kind="service", item="Expenses").rename(columns={"service": "label"}))
+    parts.append(e.groupby(["program_canonical", "year", "service_name"])["value"].sum().reset_index()
+                 .assign(kind="service", item="Expenses").rename(columns={"service_name": "label"}))
+    # What the City called the service that year, where that isn't the name shown.
+    called = {k: " / ".join(sorted({s for s in g if s != k[2]}))
+              for k, g in e[e["value"] != 0].assign(service=e["service"].str.strip())
+              .groupby(["program_canonical", "year", "service_name"])["service"]}
     res = pr[pr["adj_category"].isin(RESERVE_LINES)]
     parts.append(res.assign(value=res["value"] * res["adj_category"].map(lambda c: RESERVE_LINES[c][1]))
                  .groupby(["program_canonical", "year", "adj_category"])["value"].sum().reset_index()
@@ -404,6 +408,7 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
         detail_rows.append({
             "program": r.program_canonical, "kind": r.kind, "label": r.label, "year": int(r.year),
             "nominal": _num(r.value), "real": _num(r.value * cpi[base] / c),
+            "listed_as": called.get((r.program_canonical, r.year, r.label), "") if r.kind == "service" else "",
             "caveats": ";".join(dict.fromkeys(swap.get(x, x) for x in r.caveats.split(";") if x)),
         })
     detail = {
@@ -411,7 +416,7 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
         "meta": _meta(manifest, "output/{year}.normalized-budget.csv")
                 + [{"label": "Expenses", "value": "adj_type = expense, by upstream's group column, excluding Internal charges (same total as the program table)."},
                    {"label": "Revenues", "value": "adj_type = revenue, by upstream's group column: the program's own revenues. Property tax and other general revenue are not assigned to programs."},
-                   {"label": "Services", "value": "The same expenses by the City's service column, as named in each year; names are not matched across years."},
+                   {"label": "Services", "value": "The same expenses by the City's service column, matched across years by upstream's mappings/codes.services.csv and shown under the latest name. listed_as is the City's name that year where it differs."},
                    {"label": "Reserves", "value": "adj_category 'Contributions from reserves' and 'Contributions to reserves' booked in the program, both shown positive (kind = reserve)."},
                    {"label": "Years", "value": f"Every year for programs that are in all of them; {last} only for the others."},
                    {"label": "Left out", "value": "Other internal transfers (adj_type = transfer), such as debt principal and money to capital."}],
@@ -468,10 +473,11 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
     links = {"rows": load.year_links(repo, years), "meta": _meta(manifest, "README.md")}
     staff = {
         "rows": positions.build(repo, nrows, years),
-        "meta": _meta(manifest, "data/summaries/{year}.staff-positions.csv")
+        "meta": _meta(manifest, "data/summaries/{year}.staff-positions.csv; mappings/staff-positions.program-codes.csv")
                 + [{"label": "Rows", "value": "kind 'total' and 'book only', as upstream says to add up. 'change' and 'repeat' rows are left out."},
                    {"label": "Basis", "value": "approved = Council's decision; recommended = staff's figure from before it (2023); book estimate = the budget book's total, where the decision gives none."},
                    {"label": "Split", "value": "operating and capital are empty where the City doesn't state them."},
+                   {"label": "Programs", "value": "Matched by upstream's mappings/staff-positions.program-codes.csv, approved rows only."},
                    {"label": "positions.py", "value": Path(positions.__file__).read_text(encoding="utf-8"), "type": "code", "lang": "python"}],
     }
 

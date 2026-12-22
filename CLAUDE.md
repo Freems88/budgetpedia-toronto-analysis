@@ -118,14 +118,18 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
   note comes from `part-context.csv`. A chart that follows the amounts toggle must be in the redraw list near the top of the page scripts.
 - Staff positions (`bpa/positions.py`, `data/positions.json`), from upstream's `data/summaries/{year}.staff-positions.csv`: a
   column in the "All programs" view and a section in each program's detail. Add up only `total` and `book only` rows.
-  A row is tied to a program only by an identical name (Council's or upstream's `book_program`); the TTC's two lines share
-  one figure. 2023 is staff's recommendation. Compare totals across years, never the operating or capital split. Counts
+  A row is tied to its program by upstream's approved `mappings/staff-positions.program-codes.csv`; the TTC's two lines share
+  one figure. Non-Program Expenditures' positions are Parking Tag Operations, and the page says so. Toronto Atmospheric Fund
+  (2019) has a code but no budget rows that year, so the build prints it and it counts only in the City's total. 2023 is staff's recommendation. Compare totals across years, never the operating or capital split. Counts
   only: cost per position is upstream's planned measure, so don't build one. The 2019 to latest sentence leaves out the
   conservation authority, which only 2019 counts.
 - Programs are matched across years by upstream's approved codes (`bpa/crosswalk.py`, from its `mappings/codes.programs.csv`):
   a rename keeps its code, a created or split unit gets a new one. Names shown are upstream's display name for the latest year
   (such as "TTC Conventional"); use them in `match_program` and `part-context.csv`, and the build fails on a `match_program`
   it doesn't know. A new name with no code yet is printed and stands alone. Never add matches ourselves.
+- Services inside a program are matched the same way (`crosswalk.services`, from `mappings/codes.services.csv`) and shown under
+  the latest name, with "Was:" for the City's earlier names (`listed_as`). A service that moved to another program keeps a line
+  in each. A code follows the name, not what the service holds.
 - "Services moved" (`data/moves.json`) comes from upstream's `mappings/program-scope-changes.csv`. It lists service names without
   amounts, and some moved only in part or with almost no money, so the build looks up what arrived in the new program.
 - The program table's "Change since" view has only the programs that are in every year (51 of 59). In
@@ -138,7 +142,7 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
   latest-year-only charts or "Who draws from reserves". A year without the line shows a dash. The row's label carries the same numbers.
 - Program table: columns sort (names A to Z first, numbers largest first). Selecting a program opens a detail row
   from `data/program_detail.json`: expenses by upstream's group, the program's own revenues, and expenses by the
-  City's service names (not matched across years). It sums to the table's totals. Only caveats with a
+  City's service (matched by upstream's codes). It sums to the table's totals. Only caveats with a
   `match_program` show in the detail, because a line-wide caveat is about rows that may be in any program. The same notes are linked beside the
   program's name in the table. K15 (City Planning's 2026 drop) is ours, inferred from upstream's rows. Upstream's codes call
   Development Review a new unit and don't mention City Planning, so the note stays.
@@ -177,13 +181,18 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
    (2026-12-20). On 2026-12-21 upstream renamed "Property tax" to "Property tax and special levies" in every year, with no
    amount changed (cbrief-034). Its next piece is now a dashboard on budgetpedia.ca, ahead of the combined table of all
    years. Its approved groupings by organization and by funding, which its dashboard doesn't use yet, are on our page (see `bpa/groups.py`).
-   Under way upstream, not settled, so not on the page: trends by organization in the 2026 structure (cbrief-036, waiting for
-   review) and pay and support per operating position (pbrief-011, queued).
+   On 2026-12-22 upstream approved codes for services and for the City's categories, staff-position matches, trend notes
+   (`mappings/trend-notes.csv`), and groupings by function for 2026. We use the service codes and the staff matches. K10, K12 and
+   K13 say what the trend notes say; its internal charges note doesn't touch our program tables, which leave those charges out.
+   Its dashboard is built but not deployed. Under way there (cbrief-040): trend notes for services, whose wording isn't approved
+   yet, and two more moved services, which reach us through `program-scope-changes.csv`. Its CLAUDE.md now says to keep
+   `output/` and `mappings/` stable because our page reads them.
    The page's "What isn't settled yet" and "Left out for now" blocks hide themselves when empty.
 2. Workflow actions are on Node 24 majors (checkout v7, setup-python v7, upload-pages-artifact v5, deploy-pages v5).
    upload-pages-artifact v4+ skips hidden files; `out/site` has none, so keep it that way.
 3. Built: the walk from the City's published totals (`data/walk.json`) and "What drove the change"
    (`data/growth.json`: each Revenues/Expenses group line by program, with programs not in every year summed into one row).
    The build fails if either doesn't tie to the statement. The bar for programs not in every year is about $0.28B of
-   2020→2026 expense growth, down from about $1.9B before upstream's program codes. Not the functional view: Henrik has
-   deferred "the view by function" (upstream `sessions/agenda.md`), so building our own would break the one rule.
+   2020→2026 expense growth, down from about $1.9B before upstream's program codes. No functional view yet:
+   upstream approved its groupings on 2026-12-22 (`mappings/lens-groupings.csv`, `service-functions.*.csv`), for 2026 only. One
+   built on those files would keep the one rule; one with our own groupings would break it.
