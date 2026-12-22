@@ -38,6 +38,9 @@ def build(args: argparse.Namespace) -> int:
     ok, results = checks.run_all(stmt, rows)
     for name, df in results.items():
         df.to_csv(out / "checks" / f"{name}.csv", index=False)
+    for name, df in results.items():
+        if not df["ok"].all():
+            print(f"Check failed: {name}\n{df[~df['ok']].to_string(index=False)}", file=sys.stderr)
     if not ok and not args.ignore_checks:
         print("Contract checks failed; see out/checks/. Use --ignore-checks to continue anyway.", file=sys.stderr)
         return 2

@@ -14,7 +14,7 @@ this page treats things meanwhile, and upstream's restatement is the source of t
 
 Upstream already has a stable interface:
 
-- `output/{year}.statement.csv`: the same statement lines in every restated year (Property tax, Direct service costs, ...).
+- `output/{year}.statement.csv`: the same statement lines in every restated year (Property tax and special levies, Direct service costs, ...).
 - `output/{year}.normalized-budget.csv`: every row, with provenance, `adj_type`, `group` and `produced_on`.
 - `data/summaries/`: Toronto CPI and population.
 
@@ -25,8 +25,8 @@ Analyses are written against that interface. When upstream re-runs `normalize_ye
 
 `.github/workflows/build.yml` runs every day at 09:00 UTC, on every push to `main`, and on demand.
 It checks out the latest upstream, runs `python -m bpa build`, and deploys `out/site/` to GitHub Pages.
-If the contract checks fail (a statement line no longer equals the sum of its rows, or a year is half
-re-run), the build fails and the live page stays as it was.
+If the contract checks fail (a statement line no longer equals the sum of its rows, a year is half
+re-run, or a statement line we refer to by name is gone), the build fails and the live page stays as it was.
 
 What still needs a person:
 

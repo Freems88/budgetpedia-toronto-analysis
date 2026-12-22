@@ -1912,7 +1912,7 @@ dash.draw('rev-mix', (el) => {
 
   dash.draw('find-revenue', (el) => {
     const s = dash.data('statement'); if (s.status !== 'ok') return set(el, '');
-    const rev = line(s.data, 'Operating|Revenues|'), tax = line(s.data, 'Operating|Revenues|Property tax');
+    const rev = line(s.data, 'Operating|Revenues|'), tax = line(s.data, 'Operating|Revenues|Property tax and special levies');
     const cov = line(s.data, 'Operating|Revenues|Expected COVID-19 support');
     if (rev.length < 2 || tax.length < 2) return set(el, '');
     const m = 'real_per_resident', f = rev[0], l = rev.at(-1);

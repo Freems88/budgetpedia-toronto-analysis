@@ -1,7 +1,7 @@
 """Statement lines over time: the layer that is comparable today.
 
 Upstream warns against comparing years line by line in the City's own categories. The
-normalized statement's groups (Property tax, Direct service costs, ...) are the same
+normalized statement's groups (Property tax and special levies, Direct service costs, ...) are the same
 in every restated year, so this is where cross-year analysis starts.
 """
 from __future__ import annotations
@@ -18,7 +18,7 @@ KEYS = ["section", "item", "group"]
 def build(repo: Path, years: list[int], base_year: int | None = None) -> pd.DataFrame:
     stmt = load.statements(repo, years)
     panel = measures.add_measures(stmt, repo, base_year=base_year, keys=KEYS)
-    # Shares: each group within its item (e.g. Property tax within Revenues).
+    # Shares: each group within its item (e.g. Property tax and special levies within Revenues).
     groups = panel["level"] == "group"
     panel.loc[groups, "share_of_item_pct"] = measures.shares(panel[groups], ["year", "item"])
     # Lines that don't exist in every year are flagged, not silently zero-filled.

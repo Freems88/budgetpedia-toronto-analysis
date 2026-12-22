@@ -27,6 +27,17 @@ WORKING_COLUMNS = [
     "expense_revenue", "category", "sub_category", "commitment_item", "amount",
 ]
 
+# Statement lines that the page or the code looks up by name. Each must be in every year, so the
+# build stops when upstream renames one. Add a name here when new code starts to rely on it.
+# (Names in registry/caveats.csv and full line ids in site/index.html are checked without being listed.)
+LINE_NAMES = [
+    "Revenues", "Expenses", "Operating surplus", "Balance",
+    "Property tax and special levies", "Federal support", "Provincial support", "User fees and licences",
+    "All other revenue", "Internal charges",
+    "Contributions to reserves", "Contributions from reserves", "Net reserves", "To capital",
+    "Debt principal", "Net internal transfers",
+]
+
 # Upstream sign convention: expenses positive, revenues negative, a balanced year sums to 0.
 # The analysis keeps `amount` as published and adds `value` with revenues made positive.
 REVENUE_SIGN = -1

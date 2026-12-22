@@ -5,9 +5,11 @@ read is internally consistent, so a half-finished upstream run can't slip into a
 """
 from __future__ import annotations
 
+import re
+
 import pandas as pd
 
-from . import config
+from . import caveats, config
 
 
 def statement_vs_rows(stmt: pd.DataFrame, rows: pd.DataFrame) -> pd.DataFrame:
@@ -49,10 +51,40 @@ def produced_on(rows: pd.DataFrame, stmt: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+def line_names(stmt: pd.DataFrame) -> pd.DataFrame:
+    """Every statement line we look up by name must exist, so a rename upstream can't blank part of the page.
+
+    config.LINE_NAMES must be in every year, a caveat's names in each year the caveat covers, and the
+    page's full line ids in at least one year (some lines, such as COVID-19 support, come and go).
+    """
+    results = []
+
+    def add(used_by, name, year, ok):
+        results.append({"used_by": used_by, "name": name, "year": year, "ok": bool(ok)})
+
+    cav = caveats.table()
+    for year, s in stmt.groupby("year"):
+        items, groups = set(s["item"]), set(s["group"])
+        for name in config.LINE_NAMES:
+            add("config.LINE_NAMES", name, year, name in items | groups)
+        for c in cav.to_dict("records"):
+            if c["years"] and year not in caveats.years(c["years"]):
+                continue
+            for col, have in (("match_item", items), ("match_group", groups)):
+                for name in filter(None, c[col].split(";")):
+                    add(f"caveats.csv {c['caveat_id']}", name, year, name in have)
+    ids = set(stmt["section"] + "|" + stmt["item"] + "|" + stmt["group"])
+    html = (config.ROOT / "site" / "index.html").read_text(encoding="utf-8")
+    for i in sorted(set(re.findall(r"'((?:Operating|Internal transfers)\|[^'|]+\|[^'|]*)'", html))):
+        add("site/index.html", i, "any", i in ids)
+    return pd.DataFrame(results)
+
+
 def run_all(stmt: pd.DataFrame, rows: pd.DataFrame) -> tuple[bool, dict[str, pd.DataFrame]]:
     results = {
         "statement_vs_rows": statement_vs_rows(stmt, rows),
         "produced_on": produced_on(rows, stmt),
+        "line_names": line_names(stmt),
     }
     ok = all(df["ok"].all() for df in results.values())
     return ok, results

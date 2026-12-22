@@ -20,7 +20,9 @@ upstream once it's settled. Everything else that's settled goes on the page.
 1. `upstream/` (git-ignored) is a read-only clone of his repo. Never edit it. Refresh with
    `git -C upstream pull`. On Windows clone it with `git -c core.longpaths=true clone --depth 1 ...`.
 2. `python -m bpa build` reads `upstream/output/`, runs contract checks, and writes `out/` (git-ignored):
-   - `out/checks/`: each statement line must equal the sum of its rows; one `produced_on` per year.
+   - `out/checks/`: each statement line must equal the sum of its rows; one `produced_on` per year;
+     every statement line we look up by name must exist (`line_names`: `LINE_NAMES` in `bpa/config.py`, the names in
+     `caveats.csv`, and the line ids in `site/index.html`). When upstream renames a line, update the name in each.
      A failure stops the build.
    - `out/summary.md`, `statement_panel.csv`, `program_panel.csv`: analysis outputs (all normalized years).
    - `out/open-decisions/`: what upstream hasn't settled, our working assumption, how the page treats it.
@@ -123,11 +125,13 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
   This will clear itself when Statistics Canada publishes in January.
 - Git identity is set per repo: Freems88 with the GitHub no-reply email. Don't use any other email.
 
-## Open items (as of 2026-12-20)
+## Open items (as of 2026-12-21)
 
 1. Upstream's all-years update (pbrief-009, output rebuilt 2026-12-20) settled H04, H05, H06 and H08, and those rows
    are gone. Only H03 (program names) is open. Its final review passed and the new spreadsheet revisions are published
-   (2026-12-20). Upstream's next piece is a combined table of all years, which may bring the name matches. The
+   (2026-12-20). On 2026-12-21 upstream renamed "Property tax" to "Property tax and special levies" in every year, with no
+   amount changed (cbrief-034). Its next piece is now a dashboard on budgetpedia.ca, ahead of the combined table of all
+   years; program names are to be matched for the dashboard's second version, so H03 may wait until then. The
    page's "What isn't settled yet" block hides itself when nothing is pending.
 2. Workflow actions are on Node 24 majors (checkout v7, setup-python v7, upload-pages-artifact v5, deploy-pages v5).
    upload-pages-artifact v4+ skips hidden files; `out/site` has none, so keep it that way.

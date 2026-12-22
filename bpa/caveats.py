@@ -25,7 +25,7 @@ def global_caveats() -> pd.DataFrame:
     return t[t.apply(is_global, axis=1)]
 
 
-def _years(spec: str) -> set[int]:
+def years(spec: str) -> set[int]:
     out: set[int] = set()
     for part in filter(None, spec.split(";")):
         if "-" in part:
@@ -45,7 +45,7 @@ def attach(df: pd.DataFrame, item_col: str = "item", group_col: str = "group",
         for _, c in cav.iterrows():
             if is_global(c):
                 continue  # global caveats go in the report header, not on every line
-            if c["years"] and r["year"] not in _years(c["years"]):
+            if c["years"] and r["year"] not in years(c["years"]):
                 continue
             if c["match_item"] and r.get(item_col, "") not in c["match_item"].split(";"):
                 continue

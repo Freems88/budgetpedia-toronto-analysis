@@ -393,7 +393,7 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
     page_years = set(years)
     notes = []
     for c in cav.itertuples():
-        if c.pending or (c.years and not page_years & caveats._years(c.years)):
+        if c.pending or (c.years and not page_years & caveats.years(c.years)):
             continue
         notes.append({"id": c.caveat_id, "kind": "caveat", "years": c.years,
                       "applies_to": " / ".join(filter(None, (", ".join(filter(None, m.split(";")))
