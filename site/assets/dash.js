@@ -13,6 +13,7 @@ window.dash = (function () {
     other_revenue: 'data/other_revenue.json',
     parking: 'data/parking.json',
     links: 'data/links.json',
+    moves: 'data/moves.json',
     positions: 'data/positions.json',
     notes: 'data/notes.json',
   };

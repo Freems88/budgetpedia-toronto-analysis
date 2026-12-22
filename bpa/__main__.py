@@ -1,5 +1,4 @@
-"""python -m bpa build [--repo PATH] [--min-status normalized|reviewed|published]
-                     [--base-year YEAR] [--allow-proposed-crosswalk]
+"""python -m bpa build [--repo PATH] [--min-status normalized|reviewed|published] [--base-year YEAR]
 
 Re-run it whenever upstream changes. Each run writes out/ from scratch, with a
 manifest naming the upstream commit and each year's produced_on date.
@@ -14,7 +13,7 @@ from datetime import date
 
 import pandas as pd
 
-from . import card, caveats, checks, config, crosswalk, load, page, readiness, review
+from . import card, caveats, checks, config, load, page, readiness, review
 from .analyses import program_trends, statement_trends
 
 
@@ -45,20 +44,15 @@ def build(args: argparse.Namespace) -> int:
         print("Contract checks failed; see out/checks/. Use --ignore-checks to continue anyway.", file=sys.stderr)
         return 2
 
-    # 2. Crosswalk candidates for review (from all working years, 2019 included).
-    proposed = crosswalk.propose(load.working(repo))
-    proposed.to_csv(out / "program-crosswalk.proposed.csv", index=False)
-
-    # 3. Analyses.
+    # 2. Analyses.
     st = statement_trends.build(repo, years, base_year=args.base_year)
     st.to_csv(out / "statement_panel.csv", index=False)
     base = st.attrs.get("real_base_year")
     statement_trends.wide(st, "real_per_capita").round(2).to_csv(out / "statement_real_per_capita.wide.csv")
-    pt = program_trends.build(repo, years, proposed, allow_proposed=args.allow_proposed_crosswalk,
-                              base_year=args.base_year)
+    pt = program_trends.build(repo, years, base_year=args.base_year)
     pt.to_csv(out / "program_panel.csv", index=False)
 
-    # 4. Manifest and summary.
+    # 3. Manifest and summary.
     manifest = {
         "run_on": date.today().isoformat(),
         "upstream_commit": config.upstream_commit(repo),
@@ -66,13 +60,13 @@ def build(args: argparse.Namespace) -> int:
         "dropped_years": dropped[["year", "level"]].to_dict("records"),
         "min_status": args.min_status,
         "real_dollars_base_year": base,
-        "crosswalk": "approved + proposed (EXPLORATORY)" if args.allow_proposed_crosswalk else "approved only",
+        "crosswalk": "upstream's approved program codes",
         "checks_passed": bool(ok),
         "produced_on": results["produced_on"][["year", "rows_produced_on"]].to_dict("records"),
     }
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2, default=str), encoding="utf-8")
-    (out / "summary.md").write_text(summary(st, pt, proposed, status, manifest), encoding="utf-8")
-    review.write(out, proposed)
+    (out / "summary.md").write_text(summary(st, pt, status, manifest), encoding="utf-8")
+    review.write(out)
     data_dir = page.build(repo, out, manifest)
     site = out / "site"
     shutil.copytree(config.ROOT / "site", site)
@@ -87,7 +81,7 @@ def _m(x: float) -> str:
     return "" if pd.isna(x) else f"{x / 1e6:,.1f}"
 
 
-def summary(st, pt, proposed, status, manifest) -> str:
+def summary(st, pt, status, manifest) -> str:
     years = manifest["years"]
     first, last = years[0], years[-1]
     base = manifest["real_dollars_base_year"]
@@ -125,15 +119,10 @@ def summary(st, pt, proposed, status, manifest) -> str:
                      f"{_m(ra['real']) if ra is not None else ''} | {_m(rb['real'])} | {chg} | {cav} |")
     lines += ["", "Revenues and the operating surplus are shown as positive. Lines missing from a year are blank, not zero.", ""]
 
-    counts = proposed["kind"].value_counts().to_dict()
     cont = pt.loc[pt["continuous"], "program_canonical"].nunique()
     total = pt["program_canonical"].nunique()
     lines += ["## Programs", "",
-              f"{cont} of {total} program names appear in every year from {first} to {last}. Only those can be followed "
-              f"across years today (crosswalk: {manifest['crosswalk']}).", "",
-              f"Crosswalk candidates in `program-crosswalk.proposed.csv` (all working years): "
-              + ", ".join(f"{v} {k}" for k, v in counts.items())
-              + ". Copy reviewed rows to `registry/program-crosswalk.csv` with status `approved by <name> <date>`.", ""]
+              f"{cont} of {total} programs are in every year from {first} to {last}, matched by {manifest['crosswalk']}.", ""]
 
     lines += ["## Caveats on lines", "", "| Id | Years | Applies to | Caveat |", "|---|---|---|---|"]
     for r in caveats.table().itertuples():
@@ -151,7 +140,6 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--repo", help="Path to the budgetpedia-toronto checkout")
     b.add_argument("--min-status", default="normalized", choices=readiness.LEVELS)
     b.add_argument("--base-year", type=int, help="Year for constant dollars (default: latest with a published CPI)")
-    b.add_argument("--allow-proposed-crosswalk", action="store_true", help="Exploratory: use unreviewed spelling matches")
     b.add_argument("--ignore-checks", action="store_true")
     args = p.parse_args(argv)
     return build(args)

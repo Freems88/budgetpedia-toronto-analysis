@@ -307,7 +307,7 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
       <table data-draw="programs-table" data-source="programs" data-row-key="program" aria-label="Expenses by program"></table>
     </div>
     <p class="bp-lede bp-finding" data-draw="find-staff" data-source="positions"></p>
-    <p class="bp-lede bp-finding" data-draw="find-ttc" data-source="program_detail" data-where="program=Toronto%20Transit%20Commission%20-%20Conventional"></p>
+    <p class="bp-lede bp-finding" data-draw="find-ttc" data-source="program_detail" data-where="program=TTC%20Conventional"></p>
   </section>
 
   <section id="parking">
@@ -319,7 +319,7 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 
   <section id="growth">
     <h2>What drove the change</h2>
-    <p class="bp-muted">Pick a line and two years to see which programs account for its change. “Net of program revenues” takes each program’s own revenues (fares, fees, money from other governments) off its expenses, so a cost another government pays for doesn’t look like a pressure on the City. Programs whose name changed between years can’t be followed one by one yet (note H03), so they’re added together as one bar; the bars always add up to the line’s change. “Per resident” shows amounts after inflation.</p>
+    <p class="bp-muted">Pick a line and two years to see which programs account for its change. “Net of program revenues” takes each program’s own revenues (fares, fees, money from other governments) off its expenses, so a cost another government pays for doesn’t look like a pressure on the City. Renamed programs are followed using Budgetpedia’s program codes. Programs that aren’t in every year, because they were created, split or ended, are added together as one bar; the bars always add up to the line’s change. “Per resident” shows amounts after inflation.</p>
     <div class="bp-controls" role="group" aria-label="Show" data-draw="growth-view" data-source="growth"></div>
     <div class="bp-gpick" data-draw="growth-pick" data-source="growth"></div>
     <p class="bp-lede" data-draw="growth-sentence" data-source="growth"></p>
@@ -333,8 +333,10 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
       <p class="bp-muted">Budgetpedia's maintainer is still deciding these. The figures above show the current treatment, with the note beside each affected line.</p>
       <ul class="bp-notes" data-draw="notes-pending" data-source="notes"></ul>
     </div>
-    <h3>Left out for now</h3>
-    <ul class="bp-notes" data-draw="notes-held" data-source="notes"></ul>
+    <div id="notes-left-out" hidden>
+      <h3>Left out for now</h3>
+      <ul class="bp-notes" data-draw="notes-held" data-source="notes"></ul>
+    </div>
     <h3>Known limits</h3>
     <ul class="bp-notes" data-draw="notes-caveats" data-source="notes"></ul>
     <h3>Budgetpedia's own account of each year</h3>
@@ -347,7 +349,7 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
     <p>The restated budgets come from <a href="https://github.com/HenrikBechmann/budgetpedia-toronto">Budgetpedia Toronto</a> (<a href="https://budgetpedia.ca/">budgetpedia.ca</a>), which explains every change it makes to the City's figures. This page only reads its output files, checks that each statement line equals the sum of its rows, and adds inflation and population adjustments. Only years with a published Budgetpedia spreadsheet are shown.</p>
     <ul>
       <li>"After inflation" uses the Toronto consumer price index, in dollars of the latest year Statistics Canada has published. "Per resident" uses the City's population. A budget year with no published index or population yet uses the latest values and is marked "est."</li>
-      <li>Program names are matched across years only where they are identical.</li>
+      <li>Programs are matched across years with <a href="https://github.com/HenrikBechmann/budgetpedia-toronto/blob/main/mappings/codes.programs.csv">Budgetpedia’s program codes</a>, which follow a City unit when it is renamed. Services that moved between programs stay where each year’s budget put them, with a note.</li>
     </ul>
     <p>Restated budgets: Budgetpedia (Henrik Bechmann), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. This page rearranges and adjusts them as described above. Contains information licensed under the <a href="https://open.toronto.ca/open-data-licence/">Open Government Licence – Toronto</a>. Price index and population adapted from Statistics Canada tables 18-10-0005-01 and 17-10-0155-01, under the Statistics Canada Open Licence; this does not constitute an endorsement by Statistics Canada. Neither the City of Toronto nor Budgetpedia has reviewed or endorsed this page. <a href="pie.html" title="Pie view" aria-label="Pie view" style="text-decoration:none;white-space:nowrap">🥧</a></p>
   </details>
@@ -718,6 +720,7 @@ dash.draw('programs-table', (el) => {
       n.setAttribute('aria-label', 'Note ' + x + ' on ' + r.program);
       n.addEventListener('click', (ev) => ev.stopPropagation()); td0.append(' ', n);
     });
+    if (movesOf(r.program).length) { const t = document.createElement('span'); t.className = 'bp-sm-notes'; t.textContent = ' services moved'; td0.append(t); }
     tr.insertCell().textContent = window.bp.fmt(r[m + '_' + y0], 'nominal');
     tr.insertCell().textContent = window.bp.fmt(r[m + '_' + y1], 'nominal');
     const ch = cmap.get(r.program);
@@ -777,6 +780,12 @@ dash.draw('programs-table', (el) => {
   cap.style.captionSide = 'bottom'; cap.style.textAlign = 'left';
 });
 
+// Services Budgetpedia found moving between this program and another.
+function movesOf(program) {
+  const d = dash.data('moves');
+  return d.status === 'ok' ? d.data.filter((x) => x.from === program || x.to === program) : [];
+}
+
 // What one program spends on, its own revenues and its services, from program_detail.
 function progDetail(cell, program, m, ys) {
   const d = dash.data('program_detail');
@@ -808,6 +817,14 @@ function progDetail(cell, program, m, ys) {
     sum.append('.');
   }
   cell.append(sum);
+  const mv = movesOf(program);
+  if (mv.length) {
+    const p = document.createElement('p'); p.className = 'bp-muted';
+    p.textContent = 'Services that moved, so part of a change here isn\u2019t growth or cuts: ' + mv.map((x) =>
+      (x.partly ? 'part of ' : '') + x.service + (x.to === program ? ' came from ' + x.from : ' went to ' + x.to) + ' in ' + x.year +
+      ' (' + money(x.nominal) + ' of expenses that year)').join('; ') + '. Amounts as budgeted.';
+    cell.append(p);
+  }
 
   if (exp.length) section(cell, 'What it spends on', exp, true, 'Total expenses');
   if (rev.length) section(cell, 'Its own revenues', rev, false, 'Total own revenues');
@@ -830,7 +847,7 @@ function progDetail(cell, program, m, ys) {
   }
   if (svc.length) section(cell, 'By service', svc, true, null);
   const n = document.createElement('p'); n.className = 'bp-muted';
-  n.textContent = (one ? 'Only ' + y1 + ' is shown, because this program\u2019s name isn\u2019t the same in every year. ' : '') + 'Groups are Budgetpedia\u2019s. Services are named as the City lists them' + (one ? '' : ' each year; a renamed service shows as two lines, each with years left blank') + '. Reserves are money the program puts into or draws from the City\u2019s reserves; they aren\u2019t in its expenses or revenues. Charges between divisions are left out. Notes that cover a whole statement line are listed under What isn\u2019t settled yet.';
+  n.textContent = (one ? 'Only ' + y1 + ' is shown, because this program isn\u2019t in every year\u2019s budget. ' : '') + 'Groups are Budgetpedia\u2019s. Services are named as the City lists them' + (one ? '' : ' each year; a renamed service shows as two lines, each with years left blank') + '. Reserves are money the program puts into or draws from the City\u2019s reserves; they aren\u2019t in its expenses or revenues. Charges between divisions are left out. Notes that cover a whole statement line are listed under Notes on the figures.';
   cell.append(n);
 
   function section(parent, title, ls, withShare, totalLabel, fmt = money) {
@@ -1099,13 +1116,13 @@ dash.draw('prog-intro', (el) => {
   const p = dash.data('programs'), d = dash.data('latest'); el.textContent = '';
   if (p.status !== 'ok' || d.status !== 'ok' || !d.data.length) return;
   if (window.bp.progView === 'since') {
-    el.textContent = 'Only programs whose name is the same in every year are shown, ' + p.data.length + ' in all. Renamed and reorganized programs are left out until the matches between years are reviewed (note H03). The trend column draws every year on the program\u2019s own scale, starting at zero.';
+    el.textContent = 'The ' + p.data.length + ' programs that are in every year\u2019s budget. Renamed programs are followed using Budgetpedia\u2019s program codes, and shown under their latest name. Those created, split or ended along the way are left out. The trend column draws every year on the program\u2019s own scale, starting at zero.';
     return;
   }
   const names = new Set(p.data.map((r) => r.program)), ex = d.data.filter((r) => r.item === 'Expenses');
   const cut = d3.sum(ex.filter((r) => !names.has(r.program)), (r) => r.nominal);
   el.textContent = 'Every program in the ' + d.data[0].year + ' budget. ' + d3.format('.0%')(cut / d3.sum(ex, (r) => r.nominal)) +
-    ' of these expenses (' + window.bp.fmt(cut, 'nominal') + ' as budgeted) are in programs whose names aren\u2019t the same in every year, so they aren\u2019t in the \u201cChange since\u201d view.';
+    ' of these expenses (' + window.bp.fmt(cut, 'nominal') + ' as budgeted) are in programs that aren\u2019t in every year\u2019s budget, so they aren\u2019t in the \u201cChange since\u201d view.';
 });
 
 // Budgetpedia's page and spreadsheet for each year.
@@ -1183,6 +1200,7 @@ dash.draw('year-links', (el) => {
       if (n.status === 'error') { const li = document.createElement('li'); li.textContent = 'The notes couldn\u2019t load.'; el.append(li); return; }
       if (n.status !== 'ok') return;
       const list = n.data.filter((r) => r.kind === kind);
+      if (kind === 'held back') document.getElementById('notes-left-out').hidden = !list.length;
       if (kind === 'pending') document.getElementById('notes-unsettled').hidden = !list.length;
       list.forEach((r) => {
         const li = document.createElement('li'); li.id = 'note-' + r.id;
@@ -1297,7 +1315,7 @@ dash.draw('year-links', (el) => {
 // What drove the change: a statement line's change between two years, split by program.
 (function () {
   const G = () => dash.data('growth');
-  const UNMATCHED = 'Programs not matched across years';
+  const UNMATCHED = 'Programs not in every year';
   const TOP = 10;
   const st = window.bp.growth = window.bp.growth || {};
   const fmt = (v) => window.bp.fmt(v, 'nominal');
@@ -1401,7 +1419,7 @@ dash.draw('year-links', (el) => {
     if (big && gross.get(big.program) >= 0.1 * Math.abs(top[0]?.d || 0))
       t += ' ' + big.program + (big.program.endsWith('s') ? '\u2019' : '\u2019s') + ' expenses rose ' + fmt(gross.get(big.program)) + ', but its own revenues rose with them, leaving ' + signed(big.d) + ' net.';
     const un = all.find((e) => !e.matched);
-    if (un && Math.abs(un.d) >= 1e6) t += ' Property tax and other general revenue aren\u2019t assigned to programs; with renamed programs they come to ' + signed(un.d) + '.';
+    if (un && Math.abs(un.d) >= 1e6) t += ' Property tax and other general revenue aren\u2019t assigned to programs; with programs that aren\u2019t in every year, they come to ' + signed(un.d) + '.';
     return t;
   }
 
@@ -1433,7 +1451,7 @@ dash.draw('year-links', (el) => {
     const word = (total.a < 0 || total.b < 0) ? 'contribution' : d >= 0 ? 'increase' : 'decrease';
     if (top.length) t += ' The largest ' + word + (top.length === 1 ? ' is' : 's are') +
       ' in ' + list(top.map((e) => e.program + ' (' + signed(e.d) + ')')) + '.';
-    if (un && Math.abs(un.d) >= 1e6) t += ' Programs that were renamed or reorganized account for ' + signed(un.d) + ' together.';
+    if (un && Math.abs(un.d) >= 1e6) t += ' Programs that aren\u2019t in every year account for ' + signed(un.d) + ' together.';
     el.textContent = t;
   });
 
@@ -1452,7 +1470,7 @@ dash.draw('year-links', (el) => {
     const items = shown.map((e) => ({ ...e, label: e.program }));
     if (rest.length) items.push({ label: rest.length + ' other programs', a: d3.sum(rest, (e) => e.a), b: d3.sum(rest, (e) => e.b), d: d3.sum(rest, (e) => e.d), soft: true });
     const un = all.find((e) => !e.matched);
-    if (un && Math.round(un.d) !== 0) items.push({ ...un, label: isNet() ? 'Renamed programs and general revenue' : 'Renamed or reorganized programs', soft: true, note: 'H03' });
+    if (un && Math.round(un.d) !== 0) items.push({ ...un, label: isNet() ? 'General revenue and programs not in every year' : 'Programs not in every year', soft: true });
     const big = d3.max(items, (e) => Math.abs(e.d)) || 1;
     const neg = items.some((e) => e.d < 0), pos = items.some((e) => e.d > 0);
     const BW = 200;
@@ -1502,7 +1520,10 @@ dash.draw('year-links', (el) => {
       const n = document.createElement('p'); n.className = 'bp-muted'; n.style.margin = 'var(--cds-gap-sm) 0 0';
       n.append((measure() === 'real' ? 'After inflation, in constant dollars. ' : 'As budgeted. ') +
         'Grey bars are groups of programs. Charges between divisions are left out.' +
-        (isNet() ? ' Net is a program\u2019s expenses less its own revenues. Property tax, land transfer tax and other general revenue belong to no program, so they sit in the grey bar for renamed programs, which is why it is large and negative.' : ''));
+        (isNet() ? ' Net is a program\u2019s expenses less its own revenues. Property tax, land transfer tax and other general revenue belong to no program, so they sit in the grey bar with programs that aren\u2019t in every year, which is why it is large and negative.' : ''));
+      const mv = dash.data('moves'), here = new Set(shown.map((e) => e.program));
+      const moved = mv.status !== 'ok' ? [] : [...new Set(mv.data.filter((x) => x.year > st.y0 && x.year <= st.y1).flatMap((x) => [x.from, x.to]).filter((p) => here.has(p)))];
+      if (moved.length) n.append(' Services moved into or out of ' + moved.join('; ') + ' in these years, so part of the change there is a move, not growth or cuts. Select the program in the table above for details.');
       if (ids.length) { n.append(' Notes on this line: '); ids.forEach((x, i) => { if (i) n.append(', '); const a = document.createElement('a'); a.href = '#note-' + x; a.textContent = x; n.append(a); }); n.append('.'); }
       el.append(n);
     }
@@ -2105,7 +2126,7 @@ dash.draw('rev-mix', (el) => {
 
   dash.draw('find-ttc', (el) => {
     const d = dash.data('program_detail'); if (d.status !== 'ok') return set(el, '');
-    const P = 'Toronto Transit Commission - Conventional';
+    const P = 'TTC Conventional';
     const rs = (label) => d.data.filter((r) => r.program === P && r.kind === 'revenue' && r.label === label).sort((a, b) => a.year - b.year);
     const fees = rs('User fees and licences'), prov = rs('Provincial support');
     if (fees.length < 2) return set(el, '');

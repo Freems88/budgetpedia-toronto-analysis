@@ -31,7 +31,7 @@ re-run, or a statement line we refer to by name is gone), the build fails and th
 What still needs a person:
 
 - When upstream settles an item in `registry/pending-decisions.csv`, delete the row (or edit it).
-- When upstream approves program-name matches, add them to `registry/program-crosswalk.csv`.
+- Program matches need nothing: they come from upstream's `mappings/codes.programs.csv`.
 - Nothing for new years: each appears once upstream lists its spreadsheet as published, and the page's
   text, tiles and program table take their years from the data.
 
@@ -41,7 +41,6 @@ What still needs a person:
 pip install -r requirements.txt
 python -m bpa build --repo /path/to/budgetpedia-toronto          # or set BUDGETPEDIA_REPO
 python -m bpa build --min-status published                       # only years with a published spreadsheet
-python -m bpa build --allow-proposed-crosswalk                   # exploratory: unreviewed program matches
 ```
 
 Everything lands in `out/` (rebuilt each run):
@@ -51,13 +50,12 @@ Everything lands in `out/` (rebuilt each run):
 | `summary.md` | First-pass read: readiness, first vs last year, caveats |
 | `statement_panel.csv` | Year × statement line: nominal, constant dollars, per resident, YoY, share, caveat ids |
 | `statement_real_per_capita.wide.csv` | The same, one column per year |
-| `program_panel.csv` | Year × program × statement line, with `continuous` and mapping status |
-| `program-crosswalk.proposed.csv` | Program-name candidates (identity / spelling / unmatched) |
+| `program_panel.csv` | Year × program × statement line, with `continuous` |
 | `open-decisions/` | What upstream hasn't settled, our working assumption, and how the page treats it |
 | `site/` | The public page with its data files, ready to deploy |
 | `readiness.csv` | Each year's level: raw only → normalized → reviewed → published |
 | `checks/` | Statement lines vs. sum of rows; `produced_on` consistency |
-| `manifest.json` | Upstream commit, years used, base year, crosswalk mode |
+| `manifest.json` | Upstream commit, years used, base year |
 
 ## Layout
 
@@ -68,7 +66,7 @@ bpa/
   checks.py        contract checks: statement == sum of rows, balance ≈ 0, one produced_on per year
   readiness.py     year levels; analyses take --min-status
   measures.py      constant dollars, per resident, YoY, shares (estimated CPI/population are labelled)
-  crosswalk.py     propose program matches; apply only approved ones
+  crosswalk.py     match programs across years by upstream's approved codes
   caveats.py       attach caveat ids to output lines
   analyses/
     statement_trends.py
@@ -81,7 +79,6 @@ artifact/          the same page as a claude.ai Data artifact (snapshot)
 registry/          hand-kept tables (judgements, not code)
   year-status.csv        review status the code can't see
   caveats.csv            known problems → which years/lines they touch
-  program-crosswalk.csv  APPROVED program mappings only (empty to start)
   part-context.csv       what other public documents say about a vaguely labelled expense
   expense-parts.csv      plain labels for what each kind of expense buys (latest year)
   pending-decisions.csv  what upstream hasn't settled, and how the page treats it meanwhile
@@ -91,8 +88,8 @@ registry/          hand-kept tables (judgements, not code)
 
 - Approved budgets, not spending.
 - Keep `amount` as published (revenue negative). `value` flips revenue to positive for reading.
-- A name mapping is a judgement: the code proposes, and only upstream-approved matches go in `registry/program-crosswalk.csv`.
-- Lines missing from a year stay blank, not zero. Program trends are limited to `continuous` programs until the crosswalk is reviewed.
+- A name mapping is a judgement, and it's upstream's: only its approved program codes are used.
+- Lines missing from a year stay blank, not zero. Program trends are limited to `continuous` programs, those in every year.
 - Every figure carries its caveat ids; global caveats head the summary.
 
 ## Licences and credit

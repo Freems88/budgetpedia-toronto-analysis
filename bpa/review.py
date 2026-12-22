@@ -2,7 +2,7 @@
 
 This project never decides anything that belongs to Budgetpedia's own restatement. Where
 upstream hasn't settled something, the item goes in registry/pending-decisions.csv
-(hand-kept) or comes out of the crosswalk proposer, and the public page leaves out or
+(hand-kept), and the public page leaves out or
 annotates what it touches. When upstream settles it, delete the row and rebuild.
 The build writes the list to out/open-decisions/ for our own reference.
 """
@@ -19,11 +19,9 @@ def pending() -> pd.DataFrame:
     return pd.read_csv(config.REGISTRY / "pending-decisions.csv", dtype=str, keep_default_na=False)
 
 
-def write(out: Path, proposed: pd.DataFrame) -> None:
+def write(out: Path) -> None:
     d = out / "open-decisions"
     d.mkdir(parents=True, exist_ok=True)
-    review = proposed[proposed["status"] != "identity"]
-    review.to_csv(d / "program-crosswalk.proposed.csv", index=False)
     p = pending()
     p.to_csv(d / "pending-decisions.csv", index=False)
 
@@ -33,10 +31,11 @@ def write(out: Path, proposed: pd.DataFrame) -> None:
         "Things Budgetpedia hasn't settled, which this analysis works around rather than decides.",
         "Until each is settled upstream, the public page leaves out or annotates what it touches",
         "(the `page_treatment` column). When upstream settles one, delete its row from",
-        "`registry/pending-decisions.csv` (or add approved rows to `registry/program-crosswalk.csv`)",
-        "and rebuild.",
+        "`registry/pending-decisions.csv` and rebuild.",
         "",
     ]
+    if p.empty:
+        lines += ["Nothing is open.", ""]
     for r in p.itertuples():
         lines += [
             f"## {r.id}. {r.topic} ({r.years})",
@@ -48,14 +47,4 @@ def write(out: Path, proposed: pd.DataFrame) -> None:
             f"- **Source:** {r.source}",
             "",
         ]
-    counts = review["kind"].value_counts().to_dict()
-    lines += [
-        "## Program names to review",
-        "",
-        f"`program-crosswalk.proposed.csv` has {len(review)} labels: "
-        + ", ".join(f"{v} {k}" for k, v in counts.items())
-        + ". To approve one, copy its row to `registry/program-crosswalk.csv` and set `status` to "
-          "`approved <date>, <upstream source>`. Mark a reorganization as `kind=reorganization`; splits need a rule that isn't built yet.",
-        "",
-    ]
     (d / "README.md").write_text("\n".join(lines), encoding="utf-8")

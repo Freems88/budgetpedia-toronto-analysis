@@ -1,79 +1,72 @@
-"""Program names across years.
+"""Program names across years, matched by upstream's approved program codes.
 
-Upstream rule: a name mapping is a judgement, kept in its own table with a reason and
-source, separating pure renames from reorganizations. So this module does two things:
-
-1. `propose()` writes candidates to out/ for a person to review. It never approves anything.
-   - identical label in several years: no mapping needed (identity).
-   - labels that differ only in case, '&' vs 'and', punctuation or spacing: "spelling" candidates.
-   - everything else that doesn't span all years: "needs review" (possible reorganization).
-2. `apply()` maps rows using registry/program-crosswalk.csv, and only rows whose
-   status starts with "approved", unless allow_proposed=True (exploratory; outputs are marked).
+Upstream's mappings/codes.programs.csv gives every published program name a code that follows the City's
+unit through renames; a unit that is created, split or merged gets a new code. mappings/program-scope-changes.csv
+lists the services that moved from one unit to another, so that a program's change isn't mistaken for growth or cuts.
+Both are upstream's judgements. This module applies approved rows only and matches nothing itself.
 """
 from __future__ import annotations
 
-import re
+from pathlib import Path
 
 import pandas as pd
 
-from . import config
-
-CROSSWALK_COLUMNS = ["label", "canonical", "kind", "years", "status", "reason", "source"]
+from . import caveats
 
 
-def _spelling_key(label: str) -> str:
-    s = label.casefold().replace("&", " and ")
-    s = re.sub(r"[^a-z0-9 ]+", " ", s)
-    return re.sub(r"\s+", " ", s).strip()
+def _approved(repo: Path, name: str) -> pd.DataFrame:
+    t = pd.read_csv(repo / "mappings" / name, dtype=str, keep_default_na=False, encoding="utf-8")
+    return t[t["status"].str.startswith("approved")]
 
 
-def propose(working: pd.DataFrame) -> pd.DataFrame:
-    all_years = sorted(working["year"].unique())
-    labels = (working.assign(program=working["program"].str.strip())
-              .groupby("program")["year"].agg(lambda s: sorted(set(s))).reset_index())
-    labels["key"] = labels["program"].map(_spelling_key)
-
-    out = []
-    for key, grp in labels.groupby("key"):
-        # Canonical = the label used most recently; ties go to the one used in more years.
-        canon = grp.sort_values(by=["year"], key=lambda c: c.map(lambda ys: (max(ys), len(ys)))).iloc[-1]["program"]
-        for _, r in grp.iterrows():
-            years = r["year"]
-            if len(grp) > 1:
-                kind, status = "spelling", "proposed"
-                reason = f"Same name apart from case, '&'/'and', punctuation or spacing as '{canon}'."
-            elif years == all_years:
-                kind, status, reason = "identity", "identity", "Same label in every year."
-            else:
-                kind, status = "unmatched", "needs review"
-                reason = "Label not in every year and no spelling match: a rename, a reorganization, or a real start/end."
-            out.append({
-                "label": r["program"], "canonical": canon, "kind": kind,
-                "years": ";".join(map(str, years)), "status": status, "reason": reason,
-                "source": "working/{year}.operating-budget.csv, program column",
-            })
-    return pd.DataFrame(out, columns=CROSSWALK_COLUMNS).sort_values(["kind", "canonical", "label"])
+def codes(repo: Path) -> dict[tuple[int, str], str]:
+    """(year, published name) -> program code."""
+    out: dict[tuple[int, str], str] = {}
+    for r in _approved(repo, "codes.programs.csv").itertuples():
+        for y in caveats.years(r.years):
+            key = (y, r.published_name.strip())
+            if out.get(key, r.code) != r.code:
+                raise ValueError(f"codes.programs.csv: {key} has two codes, {out[key]} and {r.code}.")
+            out[key] = r.code
+    return out
 
 
-def approved_table() -> pd.DataFrame:
-    path = config.REGISTRY / "program-crosswalk.csv"
-    df = pd.read_csv(path, dtype=str, keep_default_na=False)
-    missing = [c for c in CROSSWALK_COLUMNS if c not in df.columns]
-    if missing:
-        raise ValueError(f"{path.name}: missing columns {missing}")
-    return df
+def names(repo: Path) -> dict[str, str]:
+    """Program code -> the name to show: upstream's display name for the latest year the code is used."""
+    t = _approved(repo, "codes.programs.csv")
+    t = t.assign(last=t["years"].map(lambda s: max(caveats.years(s))))
+    return t.sort_values("last").groupby("code")["display_name"].last().to_dict()
 
 
-def apply(rows: pd.DataFrame, proposed: pd.DataFrame | None = None, allow_proposed: bool = False) -> pd.DataFrame:
-    """Add program_canonical and program_mapping_status to rows. Unmapped labels map to themselves."""
-    table = approved_table()
-    usable = table[table["status"].str.startswith("approved")]
-    if allow_proposed and proposed is not None:
-        extra = proposed[proposed["status"] == "proposed"]
-        extra = extra[~extra["label"].isin(usable["label"])]
-        usable = pd.concat([usable, extra], ignore_index=True)
-    m = usable.set_index("label")
+def apply(rows: pd.DataFrame, repo: Path) -> pd.DataFrame:
+    """Add program_code and program_canonical. A name with no approved code keeps its own name and an empty code."""
+    code, name = codes(repo), names(repo)
     out = rows.copy()
-    out["program_canonical"] = out["program"].map(m["canonical"]).fillna(out["program"])
-    out["program_mapping_status"] = out["program"].map(m["status"]).fillna("unmapped")
+    out["program_code"] = [code.get(k, "") for k in zip(out["year"], out["program"])]
+    out["program_canonical"] = out["program_code"].map(name).fillna(out["program"])
+    missing = out.loc[out["program_code"] == "", ["year", "program"]].drop_duplicates()
+    for m in missing.itertuples():
+        print(f"crosswalk: {m.year} '{m.program}' has no approved program code upstream; it isn't matched to other years.")
+    twice = out.groupby(["year", "program_canonical"])["program"].nunique()
+    if (twice > 1).any():
+        raise ValueError(f"crosswalk: two programs in one year share a name to show: {list(twice[twice > 1].index)}")
+    return out
+
+
+def moves(repo: Path, nrows: pd.DataFrame) -> list[dict]:
+    """Services that moved between programs, with the expenses that arrived in the new program that year.
+
+    The moves are upstream's; it keeps no amounts, so they are looked up here. Its list is by service name,
+    and some services moved only in part: `partly` is true when the program it left still budgets for it.
+    A move that brought no money to speak of (under $50,000) is left out."""
+    e = nrows[(nrows["adj_type"] == "expense") & (nrows["group"] != "Internal charges")]
+    spent = e.assign(service=e["service"].str.strip()).groupby(["year", "program_code", "service"])["value"].sum()
+    name, have = names(repo), set(nrows["year"])
+    out = []
+    for r in _approved(repo, "program-scope-changes.csv").itertuples():
+        y, service = int(r.year), r.service.strip()
+        came = spent.get((y, r.to_code, service), 0)
+        if y in have and abs(came) >= 5e4:
+            out.append({"year": y, "service": service, "from": name[r.from_code], "to": name[r.to_code],
+                        "nominal": round(float(came)), "partly": bool(abs(spent.get((y, r.from_code, service), 0)) >= 5e4)})
     return out

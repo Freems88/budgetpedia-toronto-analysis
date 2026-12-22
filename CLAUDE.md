@@ -46,7 +46,6 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
 | `parking-notes.csv` | What a reader needs to compare the parking ticket years. `costs_include_support` is `yes` where the costs also cover other programs' ticket work (2019), so that year isn't compared on what is left. | When upstream's parking table for a year changes, or a new year is added. |
 | `part-context.csv` | What other public documents (such as the TTC's budget report) say about a part in `expense-parts.csv`, for one year, with links. Say plainly when a document doesn't confirm that a cost is in the City's row. Left out by the build when the year or the program's amount no longer matches. | When the build prints that it left one out, or a new document explains a vague label. |
 | `reserve-funds.csv` | Reserve funds that upstream's page gives in a sentence, not a table. Each has a quote, and is dropped when the quote leaves upstream's page. | When upstream traces a corporate draw in prose. |
-| `program-crosswalk.csv` | Approved program-name matches only (empty so far). Candidates are in `out/program-crosswalk.proposed.csv`. | Only with matches upstream has made. |
 
 ## The page
 
@@ -91,15 +90,21 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
 - The program detail also has a Reserves table (drawn / put in).
 - Latest year only, from `data/latest.json` (every program, checked against the statement at build): "Which programs it goes to"
   (federal, provincial, user fees), "What's inside each kind" (parts of the three large expense groups, each opening to its
-  programs), and the program table's default "All programs" view. One year needs no name matching, so nothing waits on H03.
-  Don't extend these across years: the City's labels and program names change. City-wide accounts are listed but tagged.
+  programs), and the program table's default "All programs" view. One year needs no name matching.
+  Don't extend these across years: the City's labels change. City-wide accounts are listed but tagged.
 - Staff positions (`bpa/positions.py`, `data/positions.json`), from upstream's `data/summaries/{year}.staff-positions.csv`: a
   column in the "All programs" view and a section in each program's detail. Add up only `total` and `book only` rows.
   A row is tied to a program only by an identical name (Council's or upstream's `book_program`); the TTC's two lines share
   one figure. 2023 is staff's recommendation. Compare totals across years, never the operating or capital split. Counts
   only: cost per position is upstream's planned measure, so don't build one. The 2019 to latest sentence leaves out the
   conservation authority, which only 2019 counts.
-- The program table's "Change since" view is the older one, with only the programs named the same in every year. In
+- Programs are matched across years by upstream's approved codes (`bpa/crosswalk.py`, from its `mappings/codes.programs.csv`):
+  a rename keeps its code, a created or split unit gets a new one. Names shown are upstream's display name for the latest year
+  (such as "TTC Conventional"); use them in `match_program` and `part-context.csv`, and the build fails on a `match_program`
+  it doesn't know. A new name with no code yet is printed and stands alone. Never add matches ourselves.
+- "Services moved" (`data/moves.json`) comes from upstream's `mappings/program-scope-changes.csv`. It lists service names without
+  amounts, and some moved only in part or with almost no money, so the build looks up what arrived in the new program.
+- The program table's "Change since" view has only the programs that are in every year (51 of 59). In
   `program_detail.json` those have every year, and all other programs have the latest year only.
 - Program table has a trend column (every year, own scale from zero). It replaced the separate grid of program
   charts, which listed the same programs again.
@@ -107,13 +112,13 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
   from `data/program_detail.json`: expenses by upstream's group, the program's own revenues, and expenses by the
   City's service names (not matched across years). It sums to the table's totals. Only caveats with a
   `match_program` show in the detail, because a line-wide caveat is about rows that may be in any program. The same notes are linked beside the
-  program's name in the table. K15 (City Planning's 2026 drop) is ours, inferred from upstream's rows: drop it once upstream
-  matches those programs.
+  program's name in the table. K15 (City Planning's 2026 drop) is ours, inferred from upstream's rows. Upstream's codes call
+  Development Review a new unit and don't mention City Planning, so the note stays.
 - Program table: % bars are capped at 100%, with a › past that, and there's a dollar-change column beside them.
   That's because growth from small bases (Housing Secretariat, +6,000% from 2020) would otherwise set the scale.
 - "What drove the change" has an Expenses | Revenues | Net of program revenues toggle. Net is a program's expenses
   less its own revenues (from `growth.json`, no new data). Property tax and other general revenue sit in the unmatched
-  bar, so the page labels it "Renamed programs and general revenue" and says why it's large and negative.
+  bar, so the page labels it "General revenue and programs not in every year" and says why it's large and negative.
 - Link preview card: `bpa/card.py` draws `out/site/assets/card.png` (1200×630) on every build from `statement.json`:
   the latest year's revenue by source. It uses the font inside Pillow, so there is no font file to keep. The `og:` tags
   in `site/index.html` need absolute URLs, so change them if the page moves. Apps cache previews, so old shares can lag.
@@ -138,15 +143,15 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
 ## Open items (as of 2026-12-21)
 
 1. Upstream's all-years update (pbrief-009, output rebuilt 2026-12-20) settled H04, H05, H06 and H08, and those rows
-   are gone. Only H03 (program names) is open. Its final review passed and the new spreadsheet revisions are published
+   are gone. H03 (program names) was settled on 2026-12-21 by its program codes (pbrief-010), so nothing is open. Its final review passed and the new spreadsheet revisions are published
    (2026-12-20). On 2026-12-21 upstream renamed "Property tax" to "Property tax and special levies" in every year, with no
    amount changed (cbrief-034). Its next piece is now a dashboard on budgetpedia.ca, ahead of the combined table of all
-   years; program names are to be matched for the dashboard's second version, so H03 may wait until then. The
-   page's "What isn't settled yet" block hides itself when nothing is pending.
+   years. It has also approved groupings by organization (`mappings/program-organization.csv`), which its dashboard doesn't use yet.
+   The page's "What isn't settled yet" and "Left out for now" blocks hide themselves when empty.
 2. Workflow actions are on Node 24 majors (checkout v7, setup-python v7, upload-pages-artifact v5, deploy-pages v5).
    upload-pages-artifact v4+ skips hidden files; `out/site` has none, so keep it that way.
 3. Built: the walk from the City's published totals (`data/walk.json`) and "What drove the change"
-   (`data/growth.json`: each Revenues/Expenses group line by program, with unmatched programs summed into one row).
-   The build fails if either doesn't tie to the statement. The unmatched bar is large (about $0.7B of 2020→2026
-   expense growth) and shrinks only when upstream settles H03's program matches. Not the functional view: Henrik has
+   (`data/growth.json`: each Revenues/Expenses group line by program, with programs not in every year summed into one row).
+   The build fails if either doesn't tie to the statement. The bar for programs not in every year is about $0.28B of
+   2020→2026 expense growth, down from about $1.9B before upstream's program codes. Not the functional view: Henrik has
    deferred "the view by function" (upstream `sessions/agenda.md`), so building our own would break the one rule.

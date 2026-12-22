@@ -3,7 +3,7 @@
 - Years: those with a published spreadsheet upstream (readiness level 'published').
 - Statement lines: all of them, each with its caveat ids. Lines touched by a pending
   decision are shown with a note; whole years held back by one are left out.
-- Programs across years: only names identical in every page year, until the crosswalk is approved.
+- Programs across years: matched by upstream's program codes; only those in every page year.
   The latest year on its own lists every program (latest.json).
 
 Each file is JSON {rows, meta}: meta names the upstream commit and carries this module's
@@ -97,13 +97,13 @@ def _walk(repo: Path, years: list[int], st: pd.DataFrame, manifest: dict) -> dic
 
 
 
-UNMATCHED = "Programs not matched across years"
+UNMATCHED = "Programs not in every year"
 
 
 def _growth(nrows: pd.DataFrame, matched: set, years: list[int], st: pd.DataFrame,
             cpi: pd.Series, base: int, manifest: dict) -> dict:
     """Each statement group line, split by program, so a change between two years can be put down
-    to the programs that made it. Programs whose name isn't the same in every year are summed into one
+    to the programs that made it. Programs that aren't in every year are summed into one
     row per year, so the parts always add up to the statement line. Internal charges are left out,
     as everywhere else on the page."""
     r = nrows[nrows["adj_type"].isin(["expense", "revenue"]) & (nrows["group"] != "Internal charges")].copy()
@@ -127,7 +127,7 @@ def _growth(nrows: pd.DataFrame, matched: set, years: list[int], st: pd.DataFram
         "rows": rows,
         "meta": _meta(manifest, "output/{year}.normalized-budget.csv; output/{year}.statement.csv")
                 + [{"label": "Lines", "value": "Statement group lines under Revenues and Expenses, except Internal charges."},
-                   {"label": "Programs", "value": f"Programs named the same in every year, one row each; all others summed as '{UNMATCHED}'. The parts add up to the statement line (checked at build)."}],
+                   {"label": "Programs", "value": f"Programs in every year, matched by upstream's program codes, one row each; all others summed as '{UNMATCHED}'. The parts add up to the statement line (checked at build)."}],
     }
 
 
@@ -258,7 +258,7 @@ def _latest(nrows: pd.DataFrame, year: int, st: pd.DataFrame, base: int, manifes
     return {
         "rows": rows,
         "meta": _meta(manifest, "output/{year}.normalized-budget.csv; output/{year}.statement.csv")
-                + [{"label": "Year", "value": f"{year} only. Programs as that year's file names them, all of them."},
+                + [{"label": "Year", "value": f"{year} only. All programs, with upstream's display names."},
                    {"label": "Lines", "value": "Statement group lines under Revenues and Expenses, except Internal charges. The parts add up to each statement line (checked at build)."},
                    {"label": "Parts", "value": "Plain labels for the City's category, sub-category and commitment item, from registry/expense-parts.csv. Upstream's groups are unchanged."},
                    {"label": "context", "value": "What other public documents say about a part, with links, from registry/part-context.csv. Not Budgetpedia's."},
@@ -342,7 +342,7 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
                    {"label": "Sign", "value": "Revenues and the operating surplus are positive; reserve draws are shown as positive 'Drawn from reserves'."}],
     }
 
-    nrows = crosswalk.apply(load.rows(repo, years))  # approved mappings only
+    nrows = crosswalk.apply(load.rows(repo, years), repo)  # upstream's approved program codes
     exp = nrows[(nrows["adj_type"] == "expense") & (nrows["group"] != "Internal charges")]
     by_prog = exp.groupby(["program_canonical", "year"])["value"].sum().unstack().dropna()
     cpi = load.price_index(repo).set_index("year")["cpi"]
@@ -360,8 +360,8 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
         "rows": prog_rows,
         "meta": _meta(manifest, "output/{year}.normalized-budget.csv")
                 + [{"label": "Measure", "value": "Expenses (adj_type = expense), excluding the Internal charges group, by program."},
-                   {"label": "Programs", "value": f"{len(prog_rows)} of {nrows['program_canonical'].nunique()} program names: "
-                                                  f"only names identical in every year {first} to {last}. Renamed programs wait for review."}],
+                   {"label": "Programs", "value": f"{len(prog_rows)} of {nrows['program_canonical'].nunique()} programs: those in every year {first} to {last}, "
+                                                  f"matched by upstream's mappings/codes.programs.csv."}],
     }
 
     # A caveat that a pending decision covers is shown once, as the pending item.
@@ -413,7 +413,7 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
                    {"label": "Revenues", "value": "adj_type = revenue, by upstream's group column: the program's own revenues. Property tax and other general revenue are not assigned to programs."},
                    {"label": "Services", "value": "The same expenses by the City's service column, as named in each year; names are not matched across years."},
                    {"label": "Reserves", "value": "adj_category 'Contributions from reserves' and 'Contributions to reserves' booked in the program, both shown positive (kind = reserve)."},
-                   {"label": "Years", "value": f"Every year for programs whose name is the same in all of them; {last} only for the others."},
+                   {"label": "Years", "value": f"Every year for programs that are in all of them; {last} only for the others."},
                    {"label": "Left out", "value": "Other internal transfers (adj_type = transfer), such as debt principal and money to capital."}],
     }
     walk = _walk(repo, years, st, manifest)
@@ -431,6 +431,12 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
                 + [{"label": "Basis", "value": "The City's own figures, as upstream's pages bring them together. Not sums of budget rows, so don't add them to or take them off any other line."},
                    {"label": "parking.py", "value": Path(parking.__file__).read_text(encoding="utf-8"), "type": "code", "lang": "python"}],
     }
+    moves = {"rows": crosswalk.moves(repo, nrows),
+             "meta": _meta(manifest, "mappings/program-scope-changes.csv; mappings/codes.programs.csv; output/{year}.normalized-budget.csv")
+                     + [{"label": "nominal", "value": "The service's expenses in the program it moved to, in the year it moved. Looked up here; upstream lists only the move. partly = the program it left still budgets for the service. Moves under $50,000 are left out."}]}
+    stray = {p for c in cav["match_program"] for p in c.split(";") if p} - set(nrows["program_canonical"])
+    if stray:
+        raise WalkError(f"caveats.csv: no program is named {sorted(stray)}. Use upstream's display names.")
     links = {"rows": load.year_links(repo, years), "meta": _meta(manifest, "README.md")}
     staff = {
         "rows": positions.build(repo, nrows, years),
@@ -459,6 +465,6 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
 
     d = out / "page"
     d.mkdir(parents=True, exist_ok=True)
-    for name, doc in (("statement", statement_doc()), ("programs", programs), ("program_detail", detail), ("walk", walk), ("growth", growth), ("reserves", reserves), ("latest", latest), ("other_revenue", other_revenue), ("parking", tickets), ("links", links), ("positions", staff), ("notes", notes_doc)):
+    for name, doc in (("statement", statement_doc()), ("programs", programs), ("program_detail", detail), ("walk", walk), ("growth", growth), ("reserves", reserves), ("latest", latest), ("other_revenue", other_revenue), ("parking", tickets), ("links", links), ("moves", moves), ("positions", staff), ("notes", notes_doc)):
         (d / f"{name}.json").write_text(json.dumps(doc, indent=1, allow_nan=False), encoding="utf-8")
     return d
