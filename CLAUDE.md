@@ -159,8 +159,8 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
   from `data/program_detail.json`: expenses by upstream's group, the program's own revenues, and expenses by the
   City's service (matched by upstream's codes). It sums to the table's totals. Only caveats with a
   `match_program` show in the detail, because a line-wide caveat is about rows that may be in any program. The same notes are linked beside the
-  program's name in the table. K15 (City Planning's 2026 drop) is ours, inferred from upstream's rows. Upstream's codes call
-  Development Review a new unit and don't mention City Planning, so the note stays.
+  program's name in the table. K15 (City Planning's 2026 drop)
+  follows upstream's `city-planning-2026` trend note, which cites the City's budget books for what moved.
 - Program table: % bars are capped at 100%, with a › past that, and there's a dollar-change column beside them.
   That's because growth from small bases (Housing Secretariat, +6,000% from 2020) would otherwise set the scale.
 - "What drove the change" has an Expenses | Revenues | Net of program revenues toggle. Net is a program's expenses
@@ -189,21 +189,24 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
   This will clear itself when Statistics Canada publishes in January.
 - Git identity is set per repo: Freems88 with the GitHub no-reply email. Don't use any other email.
 
-## Open items (as of 2026-12-22)
+## Open items (as of 2026-12-23)
 
 1. Upstream's all-years update (pbrief-009, output rebuilt 2026-12-20) settled H04, H05, H06 and H08, and those rows
    are gone. H03 (program names) was settled on 2026-12-21 by its program codes (pbrief-010), so nothing is open. Its final review passed and the new spreadsheet revisions are published
    (2026-12-20). On 2026-12-21 upstream renamed "Property tax" to "Property tax and special levies" in every year, with no
-   amount changed (cbrief-034). Its next piece is now a dashboard on budgetpedia.ca, ahead of the combined table of all
-   years. Its approved groupings by organization and by funding, which its dashboard doesn't use yet, are on our page (see `bpa/groups.py`).
+   amount changed (cbrief-034). Its approved groupings by organization and by funding are on our page (see `bpa/groups.py`).
    On 2026-12-22 upstream approved codes for services and for the City's categories, staff-position matches, trend notes
    (`mappings/trend-notes.csv`), and groupings by function for 2026. We use the service codes and the staff matches. K10, K12 and
    K13 say what the trend notes say; its internal charges note doesn't touch our program tables, which leave those charges out.
-   Its dashboard is built but not deployed. Later that day it approved six
+   Later that day it approved six
    notes for services and programs, which are our K22 and K24 to K28, and placed the 2019 to 2025 services in both function groupings (pbrief-015).
-   The amounts in those notes are the ones our page shows, which differ a little from upstream's where recoveries are counted differently.
-   K23 (World Cup) comes from its known-data-problems. After it deploys its dashboard, upstream plans to work through our
-   caveats, starting with K19, so check K06 to K09, K11, K15, K19 and K20 against what it decides. Its CLAUDE.md now says to keep
+   Our amounts in K24, K25 and K28 leave out charges between divisions, as our tables do. Upstream's notes include them (its "Internal
+   charges" line), and each of the three says so. Don't mix the two.
+   On 2026-12-23 upstream put its dashboard live (budgetpedia.ca/dashboard, linked from our credits) and answered all 26 of our caveats
+   (`sessions/pbrief-016-outside-caveats.md`). Our figures agreed. K07 moved to User fees and licences, where upstream's statement has that row.
+   K15 and K23 follow its new trend notes. The World Cup is $190.0M in K23 (the City's whole budget for it) but $187.1M in our charts (the rows
+   that name it, without charges between divisions). Queued upstream: cbrief-051 replaces 13 estimated staff counts for 2020 and 2021 with the
+   City's own (only Parks, Forestry and Recreation 2020 changes, by one position). The daily build picks that up. Its CLAUDE.md now says to keep
    `output/` and `mappings/` stable because our page reads them.
    The page's "What isn't settled yet" and "Left out for now" blocks hide themselves when empty.
 2. Workflow actions are on Node 24 majors (checkout v7, setup-python v7, upload-pages-artifact v5, deploy-pages v5).
