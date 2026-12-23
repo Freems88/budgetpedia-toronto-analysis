@@ -38,7 +38,7 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
 | File | What | When to edit |
 |---|---|---|
 | `pending-decisions.csv` | Items upstream hasn't settled (H ids). `page_treatment` is `excluded` or `shown with note`. `public_text` is what the page says; empty means internal-only. | Delete a row when upstream settles it. Keep `public_text` in plain language, with no brief ids. |
-| `caveats.csv` | Known limits (K ids), matched to years and statement lines. `pending` links a K to the H item that replaces it on the page. Rows with no years and no matches are global. | When upstream records a new data problem that touches a statement line. |
+| `caveats.csv` | Known limits (K ids), matched to years and statement lines. `pending` links a K to the H item that replaces it on the page. Rows with no years and no matches are global. `match_service` holds upstream's service codes: it puts the note beside that service (and its group in "How each kind of service has changed"). A row with only `match_service` never attaches to a statement line or a program. | When upstream records a new data problem that touches a statement line. |
 | `year-status.csv` | Review status the code can't see. "Published" comes automatically from upstream's `revisions.csv`. | When upstream reviews a year. |
 | `reconciliation-steps.csv` | A plain label for each of upstream's reconciliation step ids (C01, J04 …), so steps with one purpose show as one bar in the walk. Amounts and reasons are upstream's. | When upstream adds a step id: the build prints it and shows it as "Other" until it has a label. |
 | `expense-parts.csv` | Plain labels for the City's own labels inside Direct service costs, Outsourcing and Grants and transfers, for the latest year. The first rule that matches a row wins, and the rest is "Everything else". `note` shows when a part is opened. | When the build prints that a rule matched no rows (the City renamed a label), or "Everything else" gets large. |
@@ -67,11 +67,14 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
   in the last row.
 - "Where the money comes from" leads with the latest year's sources on one shared scale with their shares; the
   own-scale cards follow as "Each source over time". The breakdown of all other revenue comes last there, because it is the small mixed line.
-- "Where the money goes" (`bpa/functions.py`, `data/functions.json`, the latest year upstream has grouped) leads the expenses section with expenses by kind of
+- "Where the money goes" (`bpa/functions.py`, `data/functions.json`, every year upstream has grouped) leads the expenses section with expenses by kind of
   service, in either of upstream's approved groupings (`mappings/lens-groupings.csv`, `service-functions.*.csv`), joined by service code.
   toronto.ca's menu comes first because its headings are plain; Budgetpedia's own groups are the other button. It adds up to the
   statement at build. Groups under 1% are folded into "Smaller groups". "What it buys" (expenses by kind) and "What's inside each
-  kind" follow. Earlier years need upstream to group their services first. Don't place services ourselves.
+  kind" follow. Don't place services ourselves.
+- "How each kind of service has changed" follows the same grouping buttons across all years. Upstream places a service by its code, which
+  survives renames and moves, so a group means the same thing every year. A note shows beside a group only when the services it
+  names move that group by 1% or more. "Smaller groups" also holds groups that ended before the latest year.
 - The World Cup sentence in `find-services` appears only while a group is named for it, and links K23. Drop K23 from the sentence if the id changes.
 - The build adds a content hash to the page's `dash.js` link, because a browser that kept an old `dash.js` left new sections blank.
 - "What's in all other revenue" (`data/other_revenue.json`): the parts of that line, latest year as bars with the first year's
@@ -127,9 +130,14 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
   column in the "All programs" view and a section in each program's detail. Add up only `total` and `book only` rows.
   A row is tied to its program by upstream's approved `mappings/staff-positions.program-codes.csv`; the TTC's two lines share
   one figure. Non-Program Expenditures' positions are Parking Tag Operations, and the page says so. Toronto Atmospheric Fund
-  (2019) has a code but no budget rows that year, so the build prints it and it counts only in the City's total. 2023 is staff's recommendation. Compare totals across years, never the operating or capital split. Counts
-  only: cost per position is upstream's planned measure, so don't build one. The 2019 to latest sentence leaves out the
+  (2019) has a code but no budget rows that year, so the build prints it and it counts only in the City's total. 2023 is staff's recommendation. Compare totals across years, never the operating or capital split. For cost
+  per position use upstream's own measure (next item), never one of ours. The 2019 to latest sentence leaves out the
   conservation authority, which only 2019 counts.
+- Pay per position (`bpa/staffing.py`, `data/staffing.json`), from upstream's `output/staffing.csv`: a section in each program's detail and one
+  City-wide sentence in `find-staff`. The counts, estimates and reasons for no figure are upstream's. Don't rank programs by it or add it to the
+  program table: upstream says it compares a program with itself over time, not with others. The City-wide figure adds up pay and positions first, then
+  divides, over the rows marked `in_group_totals`. From 2020 the TTC's two programs share one figure. A year that stops agreeing with the
+  budget rows is left out and printed. Support per position is in the file but not on the page.
 - Programs are matched across years by upstream's approved codes (`bpa/crosswalk.py`, from its `mappings/codes.programs.csv`):
   a rename keeps its code, a created or split unit gets a new one. Names shown are upstream's display name for the latest year
   (such as "TTC Conventional"); use them in `match_program` and `part-context.csv`, and the build fails on a `match_program`
@@ -191,9 +199,11 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
    On 2026-12-22 upstream approved codes for services and for the City's categories, staff-position matches, trend notes
    (`mappings/trend-notes.csv`), and groupings by function for 2026. We use the service codes and the staff matches. K10, K12 and
    K13 say what the trend notes say; its internal charges note doesn't touch our program tables, which leave those charges out.
-   Its dashboard is built but not deployed. Five trend notes for services and programs (cbrief-040: conservation authority, engineering
-   review, environment and energy, technology services, public health) are proposed, not approved, so we don't use their wording.
-   K23 (World Cup) and K24 (housing grants) come from its known-data-problems. Its CLAUDE.md now says to keep
+   Its dashboard is built but not deployed. Later that day it approved six
+   notes for services and programs, which are our K22 and K24 to K28, and placed the 2019 to 2025 services in both function groupings (pbrief-015).
+   The amounts in those notes are the ones our page shows, which differ a little from upstream's where recoveries are counted differently.
+   K23 (World Cup) comes from its known-data-problems. After it deploys its dashboard, upstream plans to work through our
+   caveats, starting with K19, so check K06 to K09, K11, K15, K19 and K20 against what it decides. Its CLAUDE.md now says to keep
    `output/` and `mappings/` stable because our page reads them.
    The page's "What isn't settled yet" and "Left out for now" blocks hide themselves when empty.
 2. Workflow actions are on Node 24 majors (checkout v7, setup-python v7, upload-pages-artifact v5, deploy-pages v5).

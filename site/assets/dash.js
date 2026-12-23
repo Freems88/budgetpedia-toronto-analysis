@@ -15,6 +15,7 @@ window.dash = (function () {
     links: 'data/links.json',
     moves: 'data/moves.json',
     positions: 'data/positions.json',
+    staffing: 'data/staffing.json',
     surplus_by_funding: 'data/surplus_by_funding.json',
     organization: 'data/organization.json',
     functions: 'data/functions.json',

@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import caveats, config, crosswalk, functions, funds, groups, labels, load, parking, positions, readiness, review
+from . import caveats, config, crosswalk, functions, funds, groups, labels, load, parking, positions, readiness, review, staffing
 from .analyses import statement_trends
 
 # How each statement line is shown. Sign: positive = money in the direction the label says.
@@ -402,6 +402,8 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
     # program is about some rows of that line, which may be in any program; the notes section has it.
     named = set(cav.loc[cav["match_program"] != "", "caveat_id"])
     det["caveats"] = det["caveats"].map(lambda s: ";".join(x for x in s.split(";") if x in named))
+    svc_code = {(r.program_canonical, r.service_name): r.service_code
+                for r in e[["program_canonical", "service_name", "service_code"]].drop_duplicates().itertuples()}
     detail_rows = []
     for r in det.sort_values(["program_canonical", "kind", "label", "year"]).itertuples():
         c = cpi.get(r.year, cpi.iloc[-1])
@@ -410,6 +412,7 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
             "nominal": _num(r.value), "real": _num(r.value * cpi[base] / c),
             "listed_as": called.get((r.program_canonical, r.year, r.label), "") if r.kind == "service" else "",
             "caveats": ";".join(dict.fromkeys(swap.get(x, x) for x in r.caveats.split(";") if x)),
+            "service_notes": ";".join(caveats.for_service(svc_code.get((r.program_canonical, r.label), ""), int(r.year))) if r.kind == "service" else "",
         })
     detail = {
         "rows": detail_rows,
@@ -450,12 +453,13 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
                 + [{"label": "Year", "value": f"{last} only. The City's areas change between years."},
                    {"label": "Amounts", "value": "expense leaves out charges between divisions (charges), as the program table does."}] + basis,
     }
-    fn_year = functions.latest_year(repo, years)
+    fn_years = functions.grouped_years(repo, years)
     by_function = {
-        "rows": functions.build(repo, nrows, fn_year, st, f, base),
+        "rows": functions.build(repo, nrows, fn_years, st, f, base),
         "meta": _meta(manifest, "output/{year}.normalized-budget.csv; mappings/lens-groupings.csv; mappings/service-functions.*.csv; mappings/codes.services.csv")
-                + [{"label": "Year", "value": f"{fn_year} only, the latest year whose services upstream has grouped."},
-                   {"label": "Amounts", "value": "Expenses without charges between divisions, by service. They add up to the statement (checked at build)."},
+                + [{"label": "Years", "value": f"{', '.join(map(str, fn_years))}: the years whose services upstream has grouped."},
+                   {"label": "code", "value": "Upstream's service code. It stays the same when a service is renamed or moves to another program."},
+                   {"label": "Amounts", "value": "Expenses without charges between divisions, by service. They add up to the statement in each year (checked at build)."},
                    {"label": "functions.py", "value": Path(functions.__file__).read_text(encoding="utf-8"), "type": "code", "lang": "python"}],
     }
     moves = {"rows": crosswalk.moves(repo, nrows),
@@ -464,6 +468,9 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
     stray = {p for c in cav["match_program"] for p in c.split(";") if p} - set(nrows["program_canonical"])
     if stray:
         raise WalkError(f"caveats.csv: no program is named {sorted(stray)}. Use upstream's display names.")
+    stray = {s for c in cav["match_service"] for s in c.split(";") if s} - set(nrows["service_code"])
+    if stray:
+        raise WalkError(f"caveats.csv: no service has the code {sorted(stray)}.")
     vague = {
         "rows": labels.build(nrows, last, f, base),
         "meta": _meta(manifest, "output/{year}.normalized-budget.csv")
@@ -489,14 +496,25 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
                    {"label": "positions.py", "value": Path(positions.__file__).read_text(encoding="utf-8"), "type": "code", "lang": "python"}],
     }
 
+    pay = {
+        "rows": staffing.build(repo, nrows, years, f, base),
+        "meta": _meta(manifest, "output/staffing.csv")
+                + [{"label": "Pay", "value": "Upstream's measure: salaries and benefits, less what capital projects pay back for staff, divided by operating positions."},
+                   {"label": "source", "value": "city = the City's own count; estimate = upstream's estimate, with its reason in note; none = no usable count."},
+                   {"label": "all_programs", "value": "true = one of the programs upstream adds up for the City as a whole."},
+                   {"label": "staffing.py", "value": Path(staffing.__file__).read_text(encoding="utf-8"), "type": "code", "lang": "python"}],
+    }
+
     page_years = set(years)
+    svc_name = nrows.sort_values("year").groupby("service_code")["service_name"].last().to_dict()
     notes = []
     for c in cav.itertuples():
         if c.pending or (c.years and not page_years & caveats.years(c.years)):
             continue
         notes.append({"id": c.caveat_id, "kind": "caveat", "years": c.years,
                       "applies_to": " / ".join(filter(None, (", ".join(filter(None, m.split(";")))
-                                                              for m in (c.match_item, c.match_group, c.match_program)))) or "everything",
+                                                              for m in (c.match_item, c.match_group, c.match_program))))
+                                    or ", ".join(dict.fromkeys(svc_name[s] for s in c.match_service.split(";") if s)) or "everything",
                       "text": c.caveat, "source": c.source})
     for p in review.pending().itertuples():
         if not p.public_text:
@@ -507,6 +525,6 @@ def build(repo: Path, out: Path, manifest: dict) -> Path:
 
     d = out / "page"
     d.mkdir(parents=True, exist_ok=True)
-    for name, doc in (("statement", statement_doc()), ("programs", programs), ("program_detail", detail), ("walk", walk), ("growth", growth), ("reserves", reserves), ("latest", latest), ("other_revenue", other_revenue), ("parking", tickets), ("links", links), ("moves", moves), ("positions", staff), ("surplus_by_funding", by_funding), ("organization", organization), ("functions", by_function), ("labels", vague), ("notes", notes_doc)):
+    for name, doc in (("statement", statement_doc()), ("programs", programs), ("program_detail", detail), ("walk", walk), ("growth", growth), ("reserves", reserves), ("latest", latest), ("other_revenue", other_revenue), ("parking", tickets), ("links", links), ("moves", moves), ("positions", staff), ("staffing", pay), ("surplus_by_funding", by_funding), ("organization", organization), ("functions", by_function), ("labels", vague), ("notes", notes_doc)):
         (d / f"{name}.json").write_text(json.dumps(doc, indent=1, allow_nan=False), encoding="utf-8")
     return d

@@ -140,6 +140,9 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 .bp td:nth-child(5) { white-space: nowrap; min-width: 9rem; }
 .bp td.bp-trend { text-align: left; padding-top: 2px; padding-bottom: 2px; }
 .bp td.bp-trend svg { display: block; }
+.bp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#expenses-services-change { max-width: 52rem; max-height: none; margin-bottom: var(--cds-gap-md); }
+#expenses-services-change td:first-child { position: relative; }
 .bp tr.bp-prog-row { cursor: pointer; }
 .bp tr.bp-prog-row:hover, .bp tr.bp-prog-row:focus-within, .bp tr.bp-prog-row.bp-open { background: var(--color-border-line); }
 .bp td.bp-allshare { text-align: left; white-space: nowrap; }
@@ -283,6 +286,12 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
     <p class="bp-muted">Expenses by the kind of service they pay for, on one shared scale. Select a group to see its services and the City program that runs each one.</p>
     <div class="bp-controls" role="group" aria-label="Group services" data-draw="fn-view" data-source="functions"></div>
     <div data-draw="fn-groups" data-source="functions" id="expenses-services" data-embeddable></div>
+    <h3 class="bp-subhead">How each kind of service has changed</h3>
+    <p class="bp-lede bp-finding" data-draw="find-fn-change" data-source="functions"></p>
+    <p class="bp-muted">The same groups, largest increase first. Each line covers every year on its own scale, starting at zero. Point at a row to see the amounts.</p>
+    <div class="bp-table-wrap" id="expenses-services-change" data-embeddable>
+      <table data-draw="fn-change" data-source="functions" aria-label="Change in expenses by kind of service"></table>
+    </div>
     <h3 class="bp-subhead">What it buys</h3>
     <p class="bp-lede bp-finding" data-draw="find-expenses" data-source="statement"></p>
     <p class="bp-muted">The same expenses by kind, such as staff and supplies, contracts, or grants. Each chart has its own scale, starting at zero. Charges between City divisions cancel out to about zero and aren't drawn. Offsets are recoveries and discounts that lower expenses.</p>
@@ -323,7 +332,7 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 
   <section id="programs">
     <h2>Expenses by program</h2>
-    <p class="bp-lede bp-finding" data-draw="find-staff" data-source="positions latest"></p>
+    <p class="bp-lede bp-finding" data-draw="find-staff" data-source="positions latest staffing"></p>
     <p class="bp-muted">Expenses here leave out charges between divisions. Select a program to see what it spends on, its own revenues, staff positions and services; select a column heading to sort.</p>
     <div class="bp-controls" role="group" aria-label="Programs to show" data-draw="prog-view" data-source="programs"></div>
     <p class="bp-muted" data-draw="prog-intro" data-source="programs latest"></p>
@@ -474,7 +483,7 @@ document.querySelectorAll('#measure button').forEach((btn) => {
     document.querySelectorAll('#measure button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
     ['tile-rev', 'tile-exp', 'tile-sur', 'tile-rev-change', 'tile-exp-change', 'tile-sur-change',
      'tile-rev-spark', 'tile-exp-spark', 'tile-sur-spark', 'rev-mix', 'rev-other', 'park', 'sur-wf', 'sur-flow', 'sur-by', 'who-runs', 'res-time', 'sur-who',
-     'grid-revenues', 'grid-expenses', 'grid-transfers', 'programs-table', 'money-to', 'fn-groups', 'exp-inside', 'labels-other', 'labels-more', 'growth-sentence', 'growth-chart'].forEach((n) => dash.draw(n));
+     'grid-revenues', 'grid-expenses', 'grid-transfers', 'programs-table', 'money-to', 'fn-groups', 'fn-change', 'exp-inside', 'labels-other', 'labels-more', 'growth-sentence', 'growth-chart'].forEach((n) => dash.draw(n));
   });
 });
 </script>
@@ -877,10 +886,39 @@ function progDetail(cell, program, m, ys) {
       (one ? '' : ' A change can come from a reorganization, not only from hiring or cuts.');
     cell.append(p);
   }
+  payOf(cell);
   if (svc.length) section(cell, 'By service', svc, true, null);
   const n = document.createElement('p'); n.className = 'bp-muted';
   n.textContent = (one ? 'Only ' + y1 + ' is shown, because this program isn\u2019t in every year\u2019s budget. ' : '') + 'Groups are Budgetpedia\u2019s. Services are named as the City lists them' + (one ? '' : '; a renamed one is followed using Budgetpedia\u2019s service codes, and what it holds can still change') + '. Reserves are money the program puts into or draws from the City\u2019s reserves; they aren\u2019t in its expenses or revenues. Charges between divisions are left out. Notes that cover a whole statement line are listed under Notes on the figures.';
   cell.append(n);
+
+  // Upstream's measure. Better for one program over time than between programs, so it is shown only here.
+  function payOf(cell) {
+    const d = dash.data('staffing'); if (d.status !== 'ok') return;
+    const rs = d.data.filter((r) => r.program === program && ys.includes(r.year)), has = rs.filter((r) => r.nominal != null);
+    const h = () => { const t = document.createElement('h4'); t.textContent = 'Pay per position'; cell.append(t); };
+    const p = document.createElement('p'); p.className = 'bp-muted';
+    const none = rs.filter((r) => r.nominal == null && (r.measure_note || (r.note && r.positions == null && !/^Corporate account/.test(r.note))));
+    const why = none.some((r) => /TRCA/.test(r.note)) ? 'because it is an outside authority and the City\u2019s budget holds only what the City pays to it'
+      : none.some((r) => /Parking tag/.test(r.measure_note)) ? 'because its pay also covers accounts for the whole City, not only these positions'
+      : 'because the City\u2019s staff count doesn\u2019t fit the pay beside it';
+    // 2021, 2022, 2023, 2025 -> "2021 to 2023 and 2025"
+    const runs = (a) => { const o = []; a.forEach((y) => { const l = o.at(-1); if (l && l[1] === y - 1) l[1] = y; else o.push([y, y]); });
+      const t = o.map(([x, y]) => (x === y ? '' + x : x + (y - x > 1 ? ' to ' : ' and ') + y)); return t.length > 1 ? t.slice(0, -1).join(', ') + ' and ' + t.at(-1) : t[0]; };
+    if (!has.length) {
+      if (!none.length) return;
+      h(); p.textContent = 'Budgetpedia gives no figure for this program, ' + why + '.'; cell.append(p); return;
+    }
+    const shared = has.some((r) => /TTC/.test(r.measure_note)), l = { label: 'Pay and benefits per operating position', by: new Map(has.map((r) => [r.year, r])) };
+    section(cell, 'Pay per position', [l], false, null, (v) => (v < 0 ? '\u2212' : '') + '$' + d3.format(',.0f')(Math.abs(v)));
+    const guess = has.filter((r) => r.source === 'estimate').map((r) => r.year);
+    p.textContent = 'Salaries and benefits, less what capital projects pay back for staff, divided by the positions in the operating budget. These are approved positions, which may not all be filled.' +
+      (shared ? ' From ' + d3.min(has.filter((r) => /TTC/.test(r.measure_note)), (r) => r.year) + ' the City gives one count for the whole TTC, so the figure is the same for TTC Conventional and Wheel-Trans.' :
+        guess.length ? ' Budgetpedia estimates the number of operating positions in ' + runs(guess) + (program === 'Toronto Police Service' ? ', counting all of the police\u2019s positions as operating because the City gives only a total' : '') + '.' : '') +
+      (none.length ? ' No figure for ' + runs(none.map((r) => r.year)) + ', ' + why + '.' : '') +
+      ' Compare a program with itself over time rather than with other programs, because their jobs differ.';
+    cell.append(p);
+  }
 
   function section(parent, title, ls, withShare, totalLabel, fmt = money) {
     const h = document.createElement('h4'); h.textContent = title; parent.append(h);
@@ -898,6 +936,10 @@ function progDetail(cell, program, m, ys) {
     ls.forEach((l) => {
       const tr = tb.insertRow();
       const c0 = tr.insertCell(); c0.textContent = l.label;
+      [...new Set([...l.by.values()].flatMap((r) => (r.service_notes || '').split(';').filter(Boolean)))].forEach((x) => {
+        const a = document.createElement('a'); a.href = '#note-' + x; a.textContent = x; a.className = 'bp-sm-notes'; a.setAttribute('aria-label', 'Note ' + x + ' on ' + l.label);
+        a.addEventListener('click', (ev) => ev.stopPropagation()); c0.append(' ', a);
+      });
       if (!one) {
         const was = d3.groups([...l.by.values()].filter((r) => r.listed_as), (r) => r.listed_as).map(([n, rs]) => {
           const a = d3.min(rs, (r) => r.year), b = d3.max(rs, (r) => r.year);
@@ -1688,11 +1730,19 @@ dash.draw('rev-mix', (el) => {
     }
     return r;
   }
+  const noteLinks = (el, ids) => ids.forEach((x) => {
+    const n = document.createElement('a'); n.href = '#note-' + x; n.textContent = x; n.className = 'bp-sm-notes';
+    n.setAttribute('aria-label', 'Note ' + x); n.addEventListener('click', (ev) => ev.stopPropagation()); el.append(' ', n);
+  });
   // The largest `top` programs, then the rest as one line, which can hold small negative amounts.
-  function programs(parent, rs, m, of, ofWhat, max, top) {
+  function programs(parent, rs, m, of, ofWhat, max, top, series) {
     const by = [...rs].sort((a, b) => Math.abs(b[m]) - Math.abs(a[m])).filter((r) => r.nominal);
     const cut = by.length > top + 1 ? top : by.length, rest = by.slice(cut);
-    by.slice(0, cut).forEach((r) => parent.append(line('div', name(r), r[m], m, of, ofWhat, max)));
+    by.slice(0, cut).forEach((r) => {
+      const row = line('div', name(r), r[m], m, of, ofWhat, max, false, '', series?.(r));
+      if (r.noteIds) noteLinks(row.firstChild, r.noteIds);
+      parent.append(row);
+    });
     if (rest.length) parent.append(line('div', 'All others (' + rest.length + ')', d3.sum(rest, (r) => r[m]), m, of, ofWhat, max, true));
   }
   function ready(el) {
@@ -1795,13 +1845,29 @@ dash.draw('rev-mix', (el) => {
       ' Shares are of each kind, and inside an opened part, of that part. These three are ' + d3.format('.0%')(d3.sum(groups, (q) => q.T) / all) + ' of expenses.' + (left.length ? ' The rest is ' + left.join(' and ') + '.' : ''));
   });
 
-  // Expenses by kind of service, in either of upstream's two groupings. Latest year only.
+  // Expenses by kind of service, in either of upstream's two groupings. A service keeps its place in every year.
   const FN = [['city', 'By toronto.ca\u2019s menu'], ['budgetpedia', 'By Budgetpedia\u2019s groups']];
   const CITYWIDE = 'Corporate accounts', cityName = (g) => (g === CITYWIDE ? 'City-wide accounts, such as debt interest' : g);
   function byService(k) {
     const d = dash.data('functions'); if (d.status !== 'ok' || !d.data.length) return null;
-    const groups = (m) => d3.groups(d.data, (r) => r.groups[k]).map(([g, rs]) => ({ g, rs, v: d3.sum(rs, (r) => r[m]) })).sort((a, b) => b.v - a.v);
-    return { year: d.data[0].year, est: d.data[0].estimated_real, all: d.data, groups };
+    const ys = [...new Set(d.data.map((r) => r.year))].sort(), year = ys.at(-1), now = d.data.filter((r) => r.year === year);
+    const sum = (rs, m) => d3.sum(rs, (r) => r[m]);
+    // Every year of the rows `f` picks; null in a year with none.
+    const years = (f, m) => ys.map((y) => { const q = d.data.filter((r) => r.year === y && f(r)); return { y, v: q.length ? sum(q, m) : null }; });
+    const groups = (m) => d3.groups(now, (r) => r.groups[k]).map(([g, rs]) => ({ g, rs, v: sum(rs, m) })).sort((a, b) => b.v - a.v);
+    // The groups worth a line of their own, and the rest, by the latest year.
+    const split = (m) => { const gs = groups(m), T = sum(now, m), small = gs.filter((q) => q.v < T / 100); return small.length > 2 ? { big: gs.filter((q) => !small.includes(q)), small } : { big: gs, small: [] }; };
+    // Notes on services in the group, where what they explain moves the group by 1% or more.
+    const notes = (g) => {
+      const rs = d.data.filter((r) => r.groups[k] === g), T = sum(rs.filter((r) => r.year === year), 'nominal');
+      return [...new Set(rs.flatMap((r) => (r.notes || '').split(';').filter(Boolean)))].sort().filter((x) => {
+        const hit = rs.filter((r) => (r.notes || '').split(';').includes(x)), [a, b] = d3.extent(hit, (r) => r.year);
+        const codes = new Set(hit.map((r) => r.code)), at = (y) => sum(rs.filter((r) => r.year === y && codes.has(r.code)), 'nominal');
+        return Math.abs(at(b) - at(a)) >= Math.abs(T) / 100;
+      });
+    };
+    const serviceNotes = (code) => [...new Set(d.data.filter((r) => r.code === code).flatMap((r) => (r.notes || '').split(';').filter(Boolean)))];
+    return { ys, year, est: now[0].estimated_real, all: now, groups, split, years, notes, serviceNotes };
   }
   dash.draw('find-services', (el) => {
     const o = byService('city'); el.textContent = ''; if (!o) return;
@@ -1824,7 +1890,7 @@ dash.draw('rev-mix', (el) => {
     const cur = window.bp.fnView || 'city';
     FN.filter(([k]) => d.data[0].groups[k]).forEach(([k, label]) => {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.setAttribute('aria-pressed', String(k === cur));
-      b.addEventListener('click', () => { window.bp.fnView = k; dash.draw('fn-view'); dash.draw('fn-groups'); el.querySelector('[aria-pressed="true"]')?.focus(); });
+      b.addEventListener('click', () => { window.bp.fnView = k; dash.draw('fn-view'); dash.draw('fn-groups'); dash.draw('fn-change'); el.querySelector('[aria-pressed="true"]')?.focus(); });
       el.append(b);
     });
   });
@@ -1841,13 +1907,62 @@ dash.draw('rev-mix', (el) => {
     };
     // Shares stay shares of all expenses at every level, so an opened line can be read against the lines above it.
     const group = (parent, q) => box(parent, q.g, cityName(q.g), q.v, q.g === CITYWIDE, (body) =>
-      programs(body, q.rs.map((r) => ({ ...r, corporate: false, program: r.service === r.program ? r.service : r.service + ' (' + r.program + ')' })), m, T, 'expenses', max, 8));
-    const small = gs.filter((q) => q.v < T / 100), many = small.length > 2;
-    gs.filter((q) => !many || !small.includes(q)).forEach((q) => group(c, q));
-    if (many) box(c, 'small', 'Smaller groups (' + small.length + ')', d3.sum(small, (q) => q.v), true, (body) => small.forEach((q) => group(body, q)));
+      programs(body, q.rs.map((r) => ({ ...r, corporate: false, noteIds: o.serviceNotes(r.code), program: r.service === r.program ? r.service : r.service + ' (' + r.program + ')' })), m, T, 'expenses', max, 8, (r) => o.years((q) => q.code === r.code, m)));
+    const { big, small } = o.split(m);
+    big.forEach((q) => group(c, q));
+    if (small.length) box(c, 'small', 'Smaller groups (' + small.length + ')', d3.sum(small, (q) => q.v), true, (body) => small.forEach((q) => group(body, q)));
     say(el, (m === 'nominal' ? 'As budgeted.' : m === 'real' ? 'After inflation.' : 'Per resident, after inflation.') + ' Shares are of all expenses. ' +
       (k === 'city' ? 'The groups are the headings of toronto.ca\u2019s menu. Budgetpedia decided which services go under each.' : 'The groups are Budgetpedia\u2019s own.') +
-      ' Whole services are placed, so a service that does two things is counted in one group.');
+      ' Whole services are placed, so a service that does two things is counted in one group. Point at a service to see every year.');
+  });
+
+  dash.draw('find-fn-change', (el) => {
+    const o = byService('city'); el.textContent = ''; if (!o || o.ys.length < 2) return;
+    const f = (v) => window.bp.fmt(v, 'nominal'), y0 = o.ys[0], low = (s) => s.toLowerCase().replace(/ & /g, ' and ');
+    const gs = o.split('nominal').big.filter((q) => q.g !== CITYWIDE).map((q) => {
+      const is = (r) => r.groups.city === q.g, at = (m) => { const v = o.years(is, m); return [v[0].v, v.at(-1).v]; };
+      return { g: low(q.g), n: at('nominal'), r: at('real') };
+    }).filter((q) => q.n[0] > 0).sort((a, b) => (b.n[1] - b.n[0]) - (a.n[1] - a.n[0]));
+    if (gs.length < 2) return;
+    const say1 = (q) => 'from ' + f(q.n[0]) + ' to ' + f(q.n[1]) + ' (' + d3.format('+.0%')(q.r[1] / q.r[0] - 1).replace('-', '\u2212') + ' after inflation)';
+    el.textContent = 'Between ' + y0 + ' and ' + o.year + ', spending rose most on ' + gs[0].g + ', ' + say1(gs[0]) + ', and on ' + gs[1].g + ', ' + say1(gs[1]) + '. Dollar amounts as budgeted.';
+  });
+  dash.draw('fn-change', (el) => {
+    const k = window.bp.fnView || 'city', o = byService(k); el.replaceChildren();
+    if (!o) { if (dash.data('functions').status === 'error') el.createCaption().textContent = 'This table couldn\u2019t load its data.'; return; }
+    const m = window.bp.measure, y0 = o.ys[0], est = o.est && m !== 'nominal' ? ' est.' : '';
+    const hr = el.createTHead().insertRow();
+    ['Kind of service', y0, o.year + est, 'Change, $', 'Change, %', o.ys.length + ' years'].forEach((t, i) => { const th = document.createElement('th'); th.textContent = t; if (i === 5) th.style.textAlign = 'left'; hr.append(th); });
+    const { big, small } = o.split(m), tb = el.createTBody();
+    const row = (label, f, ids, cls) => {
+      const series = o.years(f, m), a = series[0].v, b = series.at(-1).v ?? 0, d = b - (a ?? 0);
+      return { d, add() {
+        const tr = tb.insertRow(); if (cls) tr.className = cls;
+        const c0 = tr.insertCell(); c0.textContent = label; if (ids) noteLinks(c0, ids);
+        const said = document.createElement('span'); said.className = 'bp-sr'; said.textContent = ' Every year: ' + yearsText(series, m); c0.append(said);
+        tr.insertCell().textContent = a == null ? '\u2014' : amt(a, m);
+        tr.insertCell().textContent = amt(b, m);
+        tr.insertCell().textContent = (d > 0 ? '+' : '') + amt(d, m);
+        tr.insertCell().textContent = a > 0 ? window.bp.pct((b / a - 1) * 100) : '\u2014';
+        const td = tr.insertCell(), W = 96, H = 22, vals = series.map((q) => q.v ?? 0); td.className = 'bp-trend';
+        const x = d3.scalePoint().domain(o.ys).range([4, W - 4]), y = d3.scaleLinear().domain([Math.min(0, d3.min(vals)), Math.max(0, d3.max(vals))]).range([H - 2, 4]);
+        const svg = d3.select(td).append('svg').attr('width', W).attr('height', H).attr('aria-hidden', 'true');
+        svg.append('line').attr('x1', 0).attr('x2', W).attr('y1', y(0)).attr('y2', y(0)).style('stroke', 'var(--cds-chart-axis)');
+        svg.append('path').datum(series).attr('d', d3.line().defined((q) => q.v != null).x((q) => x(q.y)).y((q) => y(q.v))).style('fill', 'none').style('stroke', dash.colors[0]).style('stroke-width', 1.5).style('stroke-linejoin', 'round');
+        svg.append('circle').attr('cx', x(o.year)).attr('cy', y(b)).attr('r', 2.5).style('fill', est ? 'var(--color-panel)' : dash.colors[0]).style('stroke', dash.colors[0]).style('stroke-width', 1.5);
+        yearsTip(tr, { title: label, m, series });
+      } };
+    };
+    const own = new Set(small.map((q) => q.g)), kind = (g) => (r) => r.groups[k] === g;
+    big.filter((q) => q.g !== CITYWIDE).map((q) => row(q.g, kind(q.g), o.notes(q.g))).sort((a, b) => b.d - a.d).forEach((q) => q.add());
+    // Groups too small for a line of their own now, or gone by the latest year.
+    const bigs = new Set(big.map((q) => q.g));
+    if (own.size) row('Smaller groups', (r) => !bigs.has(r.groups[k])).add();
+    if (bigs.has(CITYWIDE)) row(cityName(CITYWIDE), kind(CITYWIDE)).add();
+    row('All expenses', () => true, null, 'bp-total').add();
+    const cap = el.createCaption(); cap.className = 'bp-muted'; cap.style.captionSide = 'bottom'; cap.style.textAlign = 'left';
+    cap.textContent = basis(m) + ' The services are grouped the same way in every year' + (k === 'city' ? ', using toronto.ca\u2019s menu as it was in December 2026' : '') +
+      '. The City sometimes moves work between services, and the notes beside a group say where that explains part of its change.';
   });
 
   // Labels that don't say what the money is for. "Other Expenses" by program, then the other labels.
@@ -2505,6 +2620,16 @@ dash.draw('rev-mix', (el) => {
     set(el, out.length ? 'Compare \u201cPut into reserves\u201d and \u201cPaid to capital\u201d across years with care, because the City\u2019s labels changed. ' + out.join(' ') : '');
   });
 
+  // Pay and positions are added up first, then divided, over the programs upstream counts in its City total.
+  function payLine() {
+    const d = dash.data('staffing'); if (d.status !== 'ok') return '';
+    const [y0, y1] = d3.extent(d.data, (r) => r.year); if (y0 === y1) return '';
+    const at = (y) => { const rs = d.data.filter((r) => r.year === y && r.all_programs), up = rs.find((r) => r.nominal); return { v: d3.sum(rs, (r) => r.pay) / d3.sum(rs, (r) => r.positions), up: up.real / up.nominal }; };
+    const a = at(y0), b = at(y1), f = (v) => '$' + d3.format(',.0f')(Math.round(v / 100) * 100);
+    return ' Pay and benefits average ' + f(b.v) + ' for each position in the ' + y1 + ' operating budget, up from ' + f(a.v) + ' in ' + y0 + ', ' + absPct(a.v * a.up, b.v * b.up) + (b.v * b.up >= a.v * a.up ? ' more' : ' less') +
+      ' after inflation. Some of those positions are Budgetpedia\u2019s estimates.';
+  }
+
   dash.draw('find-staff', (el) => {
     const d = dash.data('positions'); if (d.status !== 'ok' || !d.data.length) return set(el, '');
     const y0 = d3.min(d.data, (r) => r.year), y1 = d3.max(d.data, (r) => r.year), n = d3.format(',.0f');
@@ -2517,7 +2642,7 @@ dash.draw('rev-mix', (el) => {
     const top = d3.rollups(ex.filter((r) => !r.corporate), (v) => d3.sum(v, (r) => r.nominal), (r) => r.program).sort((a, b) => b[1] - a[1]).slice(0, 3);
     const lead = top.length < 3 ? '' : 'The three largest programs, ' + top[0][0] + ', ' + top[1][0] + ' and ' + top[2][0] + ', are ' + pct(d3.sum(top, (r) => r[1]) / d3.sum(ex, (r) => r.nominal)) + ' of ' + ex[0].year + ' expenses. ';
     set(el, lead + 'The ' + y1 + ' budget has ' + n(b) + ' staff positions, compared with ' + n(a) + ' in ' + y0 + ', ' + absPct(a, b) + (b >= a ? ' more' : ' fewer') +
-      '. Positions include staff who work on capital projects.' + (out ? ' ' + y0 + ' leaves out ' + n(out) + ' at the Toronto and Region Conservation Authority, which the City listed that year.' : ''));
+      '. Positions include staff who work on capital projects.' + (out ? ' ' + y0 + ' leaves out ' + n(out) + ' at the Toronto and Region Conservation Authority, which the City listed that year.' : '') + payLine());
   });
 
   dash.draw('find-ttc', (el) => {
