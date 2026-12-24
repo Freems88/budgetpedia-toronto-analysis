@@ -189,7 +189,7 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
   This will clear itself when Statistics Canada publishes in January.
 - Git identity is set per repo: Freems88 with the GitHub no-reply email. Don't use any other email.
 
-## Open items (as of 2026-12-23)
+## Open items (as of 2026-12-24)
 
 1. Upstream's all-years update (pbrief-009, output rebuilt 2026-12-20) settled H04, H05, H06 and H08, and those rows
    are gone. H03 (program names) was settled on 2026-12-21 by its program codes (pbrief-010), so nothing is open. Its final review passed and the new spreadsheet revisions are published
@@ -205,8 +205,12 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
    On 2026-12-23 upstream put its dashboard live (budgetpedia.ca/dashboard, linked from our credits) and answered all 26 of our caveats
    (`sessions/pbrief-016-outside-caveats.md`). Our figures agreed. K07 moved to User fees and licences, where upstream's statement has that row.
    K15 and K23 follow its new trend notes. The World Cup is $190.0M in K23 (the City's whole budget for it) but $187.1M in our charts (the rows
-   that name it, without charges between divisions). Queued upstream: cbrief-051 replaces 13 estimated staff counts for 2020 and 2021 with the
-   City's own (only Parks, Forestry and Recreation 2020 changes, by one position). The daily build picks that up. Its CLAUDE.md now says to keep
+   that name it, without charges between divisions). Its 13 staff counts for 2020 and
+   2021 now come from the City's budget notes, not estimates (cbrief-051).
+   On 2026-12-24 we compared all of its trend notes and "Weak points" with our caveats and added K29 (child care agreement), K30 (draws from
+   restricted funds) and K31 (Toronto Hydro). Left out on purpose, because they don't move the surplus and are under 0.5% of a total: property tax
+   the City may pay itself (about $50M a year), and developer tax grants counted as expenses ($29M to $51M). Its trend notes on
+   the City's own categories (gapping, WSIB, police allowances) don't touch any line we show across years. Its CLAUDE.md now says to keep
    `output/` and `mappings/` stable because our page reads them.
    The page's "What isn't settled yet" and "Left out for now" blocks hide themselves when empty.
 2. Workflow actions are on Node 24 majors (checkout v7, setup-python v7, upload-pages-artifact v5, deploy-pages v5).
