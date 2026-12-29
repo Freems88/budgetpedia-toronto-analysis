@@ -391,7 +391,7 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
     <p>The restated budgets come from <a href="https://github.com/HenrikBechmann/budgetpedia-toronto">Budgetpedia Toronto</a> (<a href="https://budgetpedia.ca/">budgetpedia.ca</a>), which explains every change it makes to the City's figures. It also has <a href="https://budgetpedia.ca/dashboard/">a dashboard</a> for exploring the same budgets. This page only reads its output files, checks that each statement line equals the sum of its rows, and adds inflation and population adjustments. Only years with a published Budgetpedia spreadsheet are shown.</p>
     <ul>
       <li>"After inflation" uses the Toronto consumer price index, in dollars of the latest year Statistics Canada has published. "Per resident" uses the City's population. A budget year with no published index or population yet uses the latest values and is marked "est."</li>
-      <li>Services are grouped with <a href="https://github.com/HenrikBechmann/budgetpedia-toronto/blob/main/mappings/lens-groupings.csv">Budgetpedia’s tables</a>, which place each of the City’s services under a heading of toronto.ca’s menu and in one of Budgetpedia’s own groups.</li>
+      <li>Services are grouped with <a href="https://github.com/HenrikBechmann/budgetpedia-toronto/blob/main/mappings/lens-groupings.csv">Budgetpedia’s tables</a>, which place each of the City’s services under a heading of toronto.ca’s menu, and each whole program in one of Budgetpedia’s own groups.</li>
       <li>Programs are matched across years with <a href="https://github.com/HenrikBechmann/budgetpedia-toronto/blob/main/mappings/codes.programs.csv">Budgetpedia’s program codes</a>, which follow a City unit when it is renamed. Services that moved between programs stay where each year’s budget put them, with a note.</li>
     </ul>
     <p>Restated budgets: Budgetpedia (Henrik Bechmann), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. This page rearranges and adjusts them as described above. Contains information licensed under the <a href="https://open.toronto.ca/open-data-licence/">Open Government Licence – Toronto</a>. Price index and population adapted from Statistics Canada tables 18-10-0005-01 and 17-10-0155-01, under the Statistics Canada Open Licence; this does not constitute an endorsement by Statistics Canada. Neither the City of Toronto nor Budgetpedia has reviewed or endorsed this page.</p>
@@ -910,11 +910,15 @@ function progDetail(cell, program, m, ys) {
       h(); p.textContent = 'Budgetpedia gives no figure for this program, ' + why + '.'; cell.append(p); return;
     }
     const shared = has.some((r) => /TTC/.test(r.measure_note)), l = { label: 'Pay and benefits per operating position', by: new Map(has.map((r) => [r.year, r])) };
+    // Two programs that share one figure in some years, because services moved between them before the staff counts did.
+    const pair = has.filter((r) => !/TTC/.test(r.measure_note) && /for the two programs together/.test(r.measure_note)).map((r) => r.year);
+    const pairOf = [...new Set(d.data.filter((r) => pair.includes(r.year) && /for the two programs together/.test(r.measure_note)).map((r) => r.program))];
     section(cell, 'Pay per position', [l], false, null, (v) => (v < 0 ? '\u2212' : '') + '$' + d3.format(',.0f')(Math.abs(v)));
     const guess = has.filter((r) => r.source === 'estimate').map((r) => r.year);
     p.textContent = 'Salaries and benefits, less what capital projects pay back for staff, divided by the positions in the operating budget. These are approved positions, which may not all be filled.' +
       (shared ? ' From ' + d3.min(has.filter((r) => /TTC/.test(r.measure_note)), (r) => r.year) + ' the City gives one count for the whole TTC, so the figure is the same for TTC Conventional and Wheel-Trans.' :
         guess.length ? ' Budgetpedia estimates the number of operating positions in ' + runs(guess) + (program === 'Toronto Police Service' ? ', counting all of the police\u2019s positions as operating because the City gives only a total' : '') + '.' : '') +
+      (pair.length ? ' For ' + runs(pair) + ', the figure is for ' + pairOf.join(' and ') + ' together, because services moved between them before the City\u2019s staff counts did. The change in positions the next year is partly the counts catching up.' : '') +
       (none.length ? ' No figure for ' + runs(none.map((r) => r.year)) + ', ' + why + '.' : '') +
       ' Compare a program with itself over time rather than with other programs, because their jobs differ.';
     cell.append(p);
@@ -1845,7 +1849,7 @@ dash.draw('rev-mix', (el) => {
       ' Shares are of each kind, and inside an opened part, of that part. These three are ' + d3.format('.0%')(d3.sum(groups, (q) => q.T) / all) + ' of expenses.' + (left.length ? ' The rest is ' + left.join(' and ') + '.' : ''));
   });
 
-  // Expenses by kind of service, in either of upstream's two groupings. A service keeps its place in every year.
+  // Expenses by kind of service, in either of upstream's two groupings. toronto.ca's menu goes by service, Budgetpedia's groups by whole program.
   const FN = [['city', 'By toronto.ca\u2019s menu'], ['budgetpedia', 'By Budgetpedia\u2019s groups']];
   const CITYWIDE = 'Corporate accounts', cityName = (g) => (g === CITYWIDE ? 'City-wide accounts, such as debt interest' : g);
   function byService(k) {
@@ -1913,7 +1917,8 @@ dash.draw('rev-mix', (el) => {
     if (small.length) box(c, 'small', 'Smaller groups (' + small.length + ')', d3.sum(small, (q) => q.v), true, (body) => small.forEach((q) => group(body, q)));
     say(el, (m === 'nominal' ? 'As budgeted.' : m === 'real' ? 'After inflation.' : 'Per resident, after inflation.') + ' Shares are of all expenses. ' +
       (k === 'city' ? 'The groups are the headings of toronto.ca\u2019s menu. Budgetpedia decided which services go under each.' : 'The groups are Budgetpedia\u2019s own.') +
-      ' Whole services are placed, so a service that does two things is counted in one group. Point at a service to see every year.');
+      (k === 'city' ? ' Whole services are placed, so a service that does two things is counted in one group.' : ' Whole programs are placed, each in the group where most of its work is, so a service can sit in a group that doesn\u2019t describe it.') +
+      ' Point at a service to see every year.');
   });
 
   dash.draw('find-fn-change', (el) => {
@@ -1961,8 +1966,9 @@ dash.draw('rev-mix', (el) => {
     if (bigs.has(CITYWIDE)) row(cityName(CITYWIDE), kind(CITYWIDE)).add();
     row('All expenses', () => true, null, 'bp-total').add();
     const cap = el.createCaption(); cap.className = 'bp-muted'; cap.style.captionSide = 'bottom'; cap.style.textAlign = 'left';
-    cap.textContent = basis(m) + ' The services are grouped the same way in every year' + (k === 'city' ? ', using toronto.ca\u2019s menu as it was in December 2026' : '') +
-      '. The City sometimes moves work between services, and the notes beside a group say where that explains part of its change.';
+    cap.textContent = basis(m) + (k === 'city' ? ' The services are grouped the same way in every year, using toronto.ca\u2019s menu as it was in December 2026.' :
+      ' Each program is in the same group in every year, but a service that moves to another program can change group, as most of the ferry budget did in 2026.') +
+      ' The City sometimes moves work between services, and the notes beside a group say where that explains part of its change.';
   });
 
   // Labels that don't say what the money is for. "Other Expenses" by program, then the other labels.

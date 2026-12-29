@@ -68,12 +68,13 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
 - "Where the money comes from" leads with the latest year's sources on one shared scale with their shares; the
   own-scale cards follow as "Each source over time". The breakdown of all other revenue comes last there, because it is the small mixed line.
 - "Where the money goes" (`bpa/functions.py`, `data/functions.json`, every year upstream has grouped) leads the expenses section with expenses by kind of
-  service, in either of upstream's approved groupings (`mappings/lens-groupings.csv`, `service-functions.*.csv`), joined by service code.
+  service, in either of upstream's approved groupings (`mappings/lens-groupings.csv`, which names each grouping's file and whether it goes by service or by program).
   toronto.ca's menu comes first because its headings are plain; Budgetpedia's own groups are the other button. It adds up to the
   statement at build. Groups under 1% are folded into "Smaller groups". "What it buys" (expenses by kind) and "What's inside each
   kind" follow. Don't place services ourselves.
-- "How each kind of service has changed" follows the same grouping buttons across all years. Upstream places a service by its code, which
-  survives renames and moves, so a group means the same thing every year. A note shows beside a group only when the services it
+- "How each kind of service has changed" follows the same grouping buttons across all years. toronto.ca's menu places a service by its code, which
+  survives renames and moves, so a group means the same thing every year. Budgetpedia's groups place whole programs (since 2026-12-25), so a service
+  that moves to another program can change group. `service-functions.budgetpedia.csv` is retired upstream: don't read it. A note shows beside a group only when the services it
   names move that group by 1% or more. "Smaller groups" also holds groups that ended before the latest year.
 - The World Cup sentence in `find-services` appears only while a group is named for it, and links K23. Drop K23 from the sentence if the id changes.
 - The build adds a content hash to the page's `dash.js` link, because a browser that kept an old `dash.js` left new sections blank.
@@ -136,7 +137,7 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
 - Pay per position (`bpa/staffing.py`, `data/staffing.json`), from upstream's `output/staffing.csv`: a section in each program's detail and one
   City-wide sentence in `find-staff`. The counts, estimates and reasons for no figure are upstream's. Don't rank programs by it or add it to the
   program table: upstream says it compares a program with itself over time, not with others. The City-wide figure adds up pay and positions first, then
-  divides, over the rows marked `in_group_totals`. From 2020 the TTC's two programs share one figure. A year that stops agreeing with the
+  divides, over the rows marked `in_group_totals`. From 2020 the TTC's two programs share one figure, and in 2022 the Housing Secretariat and Shelter do. A year that stops agreeing with the
   budget rows is left out and printed. Support per position is in the file but not on the page.
 - Programs are matched across years by upstream's approved codes (`bpa/crosswalk.py`, from its `mappings/codes.programs.csv`):
   a rename keeps its code, a created or split unit gets a new one. Names shown are upstream's display name for the latest year
@@ -189,7 +190,7 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
   This will clear itself when Statistics Canada publishes in January.
 - Git identity is set per repo: Freems88 with the GitHub no-reply email. Don't use any other email.
 
-## Open items (as of 2026-12-24)
+## Open items (as of 2026-12-29)
 
 1. Upstream's all-years update (pbrief-009, output rebuilt 2026-12-20) settled H04, H05, H06 and H08, and those rows
    are gone. H03 (program names) was settled on 2026-12-21 by its program codes (pbrief-010), so nothing is open. Its final review passed and the new spreadsheet revisions are published
@@ -212,6 +213,12 @@ These hold judgements, not code. Keep them in step with upstream's `notes/known-
    the City may pay itself (about $50M a year), and developer tax grants counted as expenses ($29M to $51M). Its trend notes on
    the City's own categories (gapping, WSIB, police allowances) don't touch any line we show across years. Its CLAUDE.md now says to keep
    `output/` and `mappings/` stable because our page reads them.
+   On 2026-12-25 upstream moved its own function groups from services to whole programs, which broke our daily build from 2026-12-26 to 2026-12-29.
+   On 2026-12-29 we followed it and added K32 (shelter's federal money) and K33 (court fines) from its new trend notes.
+   Coming next: upstream's audit (pbrief-021, cbrief-072) will change its statements in every year. Reserve draws now counted as revenue become
+   transfers (its "cash rule"), except the provincial gas tax, and the surplus falls by 1.3% to 4.6% a year. It isn't on upstream's `main` yet, so we show
+   the published figures. When it lands, expect to recheck the amounts in `caveats.csv`, `LINE_NAMES`, `reconciliation-steps.csv`, the parts tables
+   and the surplus findings.
    The page's "What isn't settled yet" and "Left out for now" blocks hide themselves when empty.
 2. Workflow actions are on Node 24 majors (checkout v7, setup-python v7, upload-pages-artifact v5, deploy-pages v5).
    upload-pages-artifact v4+ skips hidden files; `out/site` has none, so keep it that way.
